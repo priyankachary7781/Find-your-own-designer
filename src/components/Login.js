@@ -2,7 +2,11 @@ import { toast } from "react-toastify";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import api from "../services/api";
-import logo from "../logo.jpeg"; // adjust path if needed
+
+const AURA_PRIMARY = "#5A2D82";
+const AURA_TEXT_DARK = "#3B165F";
+const AURA_TEXT_MUTED = "#6b6b8a";
+const AURA_BORDER = "#e3d8f2";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -31,30 +35,52 @@ export default function Login() {
   };
 
   return (
-    <div style={container}>
-      <div style={box}>
-        {/* Header with MYAPP + Logo */}
-        <div style={header}>
-          <span style={appName}>MY APP</span>
-          <img src={logo} alt="logo" style={logoStyle} />
-        </div>
-
-        <h2>Welcome Back</h2>
+    <div style={{ minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "center", background: `linear-gradient(135deg,#E8D9F3,#CBBF9A)`, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+      <div style={{ background: "#fff", padding: 32, borderRadius: 20, width: "min(92vw, 400px)", boxShadow: "0 10px 30px rgba(0,0,0,.12)" }}>
+        <h2 style={{ margin: "0 0 24px", fontSize: "24px", fontWeight: "800", color: AURA_TEXT_DARK }}>Welcome Back</h2>
 
         <form onSubmit={handleLogin}>
-          <select aria-label="Account type" style={input} value={role} onChange={(event) => setRole(event.target.value)}>
-            <option value="CUSTOMER">Customer</option>
-            <option value="TAILOR">Tailor / Designer</option>
-          </select>
-          <input placeholder="Email" type="email" autoComplete="email" required style={input} value={email} onChange={(event) => setEmail(event.target.value)} />
-          <input placeholder="Password" type="password" autoComplete="current-password" required style={input} value={password} onChange={(event) => setPassword(event.target.value)} />
-          <button style={btn} disabled={submitting}>{submitting ? "Logging in..." : "Log In"}</button>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+            <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Account type</label>
+            <select aria-label="Account type" value={role} onChange={(event) => setRole(event.target.value)} style={{
+              width: "100%", padding: "10px 14px", height: 44,
+              borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+              background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
+              boxSizing: "border-box", outline: "none",
+            }}>
+              <option value="CUSTOMER">Customer</option>
+              <option value="TAILOR">Tailor / Designer</option>
+            </select>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+            <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Email</label>
+            <input placeholder="Email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} style={{
+              width: "100%", padding: "10px 14px", height: 44,
+              borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+              background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
+              boxSizing: "border-box", outline: "none",
+            }} />
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 24 }}>
+            <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Password</label>
+            <input placeholder="Password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} style={{
+              width: "100%", padding: "10px 14px", height: 44,
+              borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+              background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
+              boxSizing: "border-box", outline: "none",
+            }} />
+          </div>
+
+          <button style={{ width: "100%", padding: "12px", borderRadius: 14, border: "none", background: AURA_PRIMARY, color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: "15px", boxSizing: "border-box" }} disabled={submitting}>
+            {submitting ? "Logging in…" : "Log In"}
+          </button>
         </form>
 
-        {/* Sign Up link */}
-        <p style={signupText}>
+        <p style={{ marginTop: 20, fontSize: "14px", color: AURA_TEXT_MUTED, textAlign: "center" }}>
           Don’t have an account?{" "}
-          <span style={signupLink} onClick={() => navigate("/signup")}>
+          <span style={{ color: AURA_PRIMARY, fontWeight: 600, cursor: "pointer" }} onClick={() => navigate("/signup")}>
             Sign Up
           </span>
         </p>
@@ -62,75 +88,3 @@ export default function Login() {
     </div>
   );
 }
-
-/* STYLES */
-const container = {
-  minHeight: "100vh",
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  background: "linear-gradient(135deg,#E8D9F3,#CBBF9A)"
-};
-
-const box = {
-  background: "#fff",
-  padding: 30,
-  borderRadius: 18,
-  width: 360,
-  boxShadow: "0 10px 30px rgba(0,0,0,.12)"
-};
-
-const header = {
-  display: "flex",
-  justifyContent: "flex-end",
-  alignItems: "center",
-  gap: 10,
-  marginBottom: 20
-};
-
-const appName = {
-  fontSize: "20px",
-  fontWeight: "700",
-  color: "#3B165F"
-};
-
-const logoStyle = {
-  height: "48px",
-  width: "48px",
-  borderRadius: "50%",
-  objectFit: "cover"
-};
-
-const input = {
-  width: "100%",
-  padding: 12,
-  marginTop: 12,
-  borderRadius: 10,
-  border: "1px solid #ccc"
-};
-
-const btn = {
-  width: "100%",
-  marginTop: 20,
-  padding: 12,
-  borderRadius: 999,
-  border: "none",
-  background: "#5A2D82",
-  color: "#fff",
-  fontWeight: 600,
-  cursor: "pointer",
-  transition: "transform 0.2s ease"
-};
-
-const signupText = {
-  marginTop: 16,
-  fontSize: "14px",
-  color: "#555",
-  textAlign: "center"
-};
-
-const signupLink = {
-  color: "#5A2D82",
-  fontWeight: 600,
-  cursor: "pointer"
-};

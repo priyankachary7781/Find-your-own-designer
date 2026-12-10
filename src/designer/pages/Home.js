@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "./Home.css";
+
+const AURA_PRIMARY = "#5A2D82";
+const AURA_BG = "#EDE9F0";
+const AURA_CARD = "#fff";
+const AURA_TEXT_DARK = "#3B165F";
+const AURA_TEXT_MUTED = "#6b6b8a";
+const AURA_BORDER = "#e3d8f2";
 
 const categories = ["All", "Bridal", "Casual", "Blouses", "Indo-Western", "Festive"];
 
@@ -19,6 +25,8 @@ const posts = [
       "https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=80",
     ],
     description: "Elegant heavy bridal gown with intricate embroidery. Perfect for your special day.",
+    price: "₹4,500",
+    location: "Delhi, India",
   },
   {
     id: 2,
@@ -31,9 +39,10 @@ const posts = [
     images: [
       "https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1495121605193-b116b5b9c5d2?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1495121605193-b116b5b9c5d2?auto=format&fit=crop&w=800&q=80",
     ],
     description: "Luxurious silk saree with modern patterns and a tailor-made silhouette.",
+    price: "₹3,200",
+    location: "Mumbai, India",
   },
   {
     id: 3,
@@ -46,9 +55,10 @@ const posts = [
     images: [
       "https://images.unsplash.com/photo-1520975921260-f12dd7e8a15e?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1495121605193-b116b5b9c5d2?auto=format&fit=crop&w=800&q=80",
     ],
     description: "Tailored for elegance and comfort, this piece features delicate beading and a refined finish.",
+    price: "₹5,800",
+    location: "Bangalore, India",
   },
   {
     id: 4,
@@ -61,9 +71,10 @@ const posts = [
     images: [
       "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1503341455253-b2e723bb3dbb?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1495121605193-b116b5b9c5d2?auto=format&fit=crop&w=800&q=80",
     ],
     description: "Modern saree drape with soft textures and effortless movement.",
+    price: "₹2,900",
+    location: "Pune, India",
   },
   {
     id: 5,
@@ -76,9 +87,10 @@ const posts = [
     images: [
       "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80",
       "https://images.unsplash.com/photo-1499495378690-1832ff843a53?auto=format&fit=crop&w=800&q=80",
-      "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80",
     ],
     description: "Custom suit ready for formal occasions and business meetings.",
+    price: "₹6,200",
+    location: "Chandigarh, India",
   },
 ];
 
@@ -89,6 +101,7 @@ export default function Home() {
   const [activeImageIndexes, setActiveImageIndexes] = useState(
     posts.reduce((acc, post) => ({ ...acc, [post.id]: 0 }), {})
   );
+  const [likedPosts, setLikedPosts] = useState({});
 
   const filteredPosts =
     selectedCategory === "All"
@@ -107,6 +120,14 @@ export default function Home() {
     setActiveImageIndexes((prev) => ({ ...prev, [postId]: index }));
   };
 
+  const handleLike = (e, id) => {
+    e.stopPropagation();
+    setLikedPosts((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      return next;
+    });
+  };
+
   const handleShare = (post) => {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href).catch(() => {});
@@ -118,108 +139,276 @@ export default function Home() {
     alert(`Send an inquiry to ${post.tailor}.`);
   };
 
+  const handleRequestStitch = (post) => {
+    navigate("/requests");
+  };
+
   return (
-    <div className="home-page">
-      <div className="home-topbar">
-        <div className="home-page-header">
-          <div className="home-title">
-            <h1>Discover Tailored Stories</h1>
-            <p className="home-subtitle">
-              Browse trending designer looks, curated inspirations, and premium tailoring
-              details.
-            </p>
-          </div>
-          <button
+    <div style={{ minHeight: "100vh", background: AURA_BG, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+      <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
+        <button
             className="home-notification-bell"
             onClick={() => navigate("/requests")}
             type="button"
             aria-label="Go to requests"
+            style={{
+              width: 44, height: 44, borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+              background: "#fff", color: AURA_TEXT_DARK, fontSize: "20px",
+              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+            }}
           >
             🔔
           </button>
+
+        <div style={{ marginBottom: 16 }}>
+          <h1 style={{ margin: 0, fontSize: "28px", fontWeight: "800", color: AURA_TEXT_DARK, lineHeight: 1.2 }}>
+            Discover Tailored Stories
+          </h1>
+          <p style={{ margin: "6px 0 0", fontSize: "15px", color: AURA_TEXT_MUTED }}>
+            Browse trending designer looks, curated inspirations, and premium tailoring details.
+          </p>
         </div>
-        <div className="categories-strip">
+
+        <div style={{ display: "flex", gap: 8, marginBottom: 24, overflowX: "auto", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
           {categories.map((category) => (
             <button
               key={category}
-              className={`category-pill ${selectedCategory === category ? "active" : ""}`}
               onClick={() => setSelectedCategory(category)}
               type="button"
+              style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                padding: "8px 16px", borderRadius: 999,
+                border: `1px solid ${selectedCategory === category ? AURA_PRIMARY : AURA_BORDER}`,
+                background: selectedCategory === category ? AURA_PRIMARY : "#fff",
+                color: selectedCategory === category ? "#fff" : AURA_TEXT_DARK,
+                fontSize: "13px", fontWeight: "600", cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
             >
               {category}
             </button>
           ))}
         </div>
-      </div>
 
-      <div className="home-feed">
-        {filteredPosts.map((post) => (
-          <article key={post.id} className="feed-post">
-            <div className="post-header">
-              <div className="post-user">
-                <img src={post.avatar} alt={post.tailor} className="post-avatar" />
-                <div className="tailor-copy">
-                  <div className="tailor-meta">
-                    <span className="post-tailor">{post.tailor}</span>
-                    {post.topRated && <span className="tailor-badge">Top Rated</span>}
-                  </div>
-                  <span className="post-subtitle">{post.category} designer</span>
-                </div>
-              </div>
-              <span className="verified-pill">✔ Verified</span>
-            </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          {filteredPosts.map((post) => {
+            const images = post.images;
+            const activeIdx = activeImageIndexes[post.id] || 0;
+            const currentImage = images[activeIdx] || "";
+            const isLiked = wishlist.includes(post.id);
 
-            <div className="image-carousel">
-              <img
-                src={post.images[activeImageIndexes[post.id]]}
-                alt={`${post.tailor} design`}
-                className="carousel-image"
-              />
-              <div className="carousel-dots">
-                {post.images.map((_, index) => (
-                  <button
-                    key={index}
-                    className={`carousel-dot ${activeImageIndexes[post.id] === index ? "active" : ""}`}
-                    onClick={() => setActiveImageIndex(post.id, index)}
-                    type="button"
-                    aria-label={`View image ${index + 1}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="post-engagement">
-              <button
-                className={`icon-button heart-btn ${wishlist.includes(post.id) ? "liked" : ""}`}
-                onClick={() => toggleWishlist(post.id)}
-                type="button"
+            return (
+              <article
+                key={post.id}
+                style={{
+                  background: AURA_CARD,
+                  borderRadius: 20,
+                  boxShadow: "0 8px 24px rgba(59,22,95,0.08)",
+                  overflow: "hidden",
+                  border: `1px solid ${AURA_BORDER}`,
+                }}
               >
-                ❤️
-                <span>Wishlist</span>
-              </button>
-              <button className="icon-button message-btn" onClick={() => handleMessage(post)} type="button">
-                💬
-                <span>Inquire</span>
-              </button>
-              <button className="icon-button share-btn" onClick={() => handleShare(post)} type="button">
-                🔗
-                <span>Share</span>
-              </button>
-            </div>
+                <div style={{ padding: 16 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+                    <img
+                      src={post.avatar}
+                      alt={post.tailor}
+                      style={{
+                        width: 40, height: 40, borderRadius: "50%", objectFit: "cover",
+                        border: `2px solid ${AURA_PRIMARY}`,
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 2 }}>
+                        <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: AURA_TEXT_DARK }}>
+                          {post.tailor}
+                        </h3>
+                        {post.topRated && (
+                          <span style={{
+                            display: "inline-flex", alignItems: "center", gap: 4,
+                            padding: "2px 8px", borderRadius: 6, background: "#f3e8ff",
+                            color: AURA_PRIMARY, fontSize: "11px", fontWeight: "700",
+                          }}>
+                            ✔ Verified
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ margin: 0, fontSize: "12px", color: AURA_TEXT_MUTED }}>
+                        {post.location} · {post.category} designer
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRequestStitch(post)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6,
+                        padding: "6px 12px", borderRadius: 999, border: `1px solid ${AURA_PRIMARY}`,
+                        background: "transparent", color: AURA_PRIMARY,
+                        fontSize: "12px", fontWeight: "700", cursor: "pointer",
+                      }}
+                    >
+                      Request Custom Stitch
+                    </button>
+                  </div>
 
-            <div className="post-footer">
-              <p className="post-caption">{post.caption}</p>
-              <p className="post-description">{post.description}</p>
-              <div className="post-tags">
-                {post.tags.map((tag) => (
-                  <button key={tag} className="tag-pill" type="button">
-                    #{tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </article>
-        ))}
+                  <div style={{ position: "relative", width: "100%", aspectRatio: "4 / 5", borderRadius: 16, overflow: "hidden", background: "#f5f2fa", marginBottom: 12 }}>
+                    {currentImage && (
+                      <img
+                        src={currentImage}
+                        alt={`${post.tailor} design`}
+                        style={{
+                          width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
+                          display: "block",
+                          transition: "transform 0.3s ease",
+                        }}
+                      />
+                    )}
+                    {images.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveImageIndex(post.id, (activeIdx - 1 + images.length) % images.length);
+                          }}
+                          style={{
+                            position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
+                            width: 32, height: 32, borderRadius: "50%", background: "rgba(255,255,255,0.85)",
+                            border: "none", color: AURA_TEXT_DARK, fontSize: "20px",
+                            cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                            boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+                          }}
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveImageIndex(post.id, (activeIdx + 1) % images.length);
+                          }}
+                          style={{
+                            position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
+                            width: 32, height: 32, borderRadius: "50%", background: "rgba(255,255,255,0.85)",
+                            border: "none", color: AURA_TEXT_DARK, fontSize: "20px",
+                            cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+                            boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+                          }}
+                        >
+                          ›
+                        </button>
+                        <div style={{
+                          position: "absolute", bottom: 8, left: "50%", transform: "translateX(-50%)",
+                          display: "flex", gap: 4,
+                        }}>
+                          {images.map((_, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveImageIndex(post.id, i);
+                              }}
+                              style={{
+                                width: 7, height: 7, borderRadius: "50%", border: "none",
+                                background: i === activeIdx ? AURA_PRIMARY : "#d4c4e8",
+                                cursor: "pointer", padding: 0,
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={(e) => handleLike(e, post.id)}
+                        style={{
+                          display: "flex", alignItems: "center", gap: 4,
+                          background: "none", border: "none", cursor: "pointer",
+                          color: likedPosts[post.id] ? "#e11d48" : AURA_TEXT_MUTED, fontSize: "16px", padding: 0,
+                        }}
+                      >
+                        {likedPosts[post.id] ? "♥" : "♡"}
+                      </button>
+                      {likedPosts[post.id] && (
+                        <span style={{ fontSize: "13px", fontWeight: "600", color: "#e11d48" }}>1</span>
+                      )}
+                      <button type="button" onClick={() => handleMessage(post)} style={{
+                        display: "flex", alignItems: "center", gap: 4,
+                        background: "none", border: "none", cursor: "pointer",
+                        color: AURA_TEXT_MUTED, fontSize: "16px", padding: 0,
+                      }}>
+                        💬
+                      </button>
+                      <button type="button" onClick={() => handleShare(post)} style={{
+                        display: "flex", alignItems: "center", gap: 4,
+                        background: "none", border: "none", cursor: "pointer",
+                        color: AURA_TEXT_MUTED, fontSize: "16px", padding: 0,
+                      }}>
+                        🔗
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRequestStitch(post)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6,
+                        padding: "6px 12px", borderRadius: 999, border: `1px solid ${AURA_PRIMARY}`,
+                        background: AURA_PRIMARY, color: "#fff",
+                        fontSize: "12px", fontWeight: "700", cursor: "pointer",
+                      }}
+                    >
+                      Request Custom Stitch
+                    </button>
+                  </div>
+
+                  <p style={{ margin: "0 0 8px 0", fontSize: "13px", color: AURA_TEXT_MUTED, lineHeight: 1.4 }}>
+                    {post.caption}
+                  </p>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                    <span style={{
+                      display: "inline-flex", alignItems: "center", gap: 4,
+                      fontSize: "13px", fontWeight: "700", color: AURA_TEXT_DARK,
+                    }}>
+                      Custom from {post.price}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRequestStitch(post)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 6,
+                        padding: "6px 12px", borderRadius: 999, border: `1px solid ${AURA_PRIMARY}`,
+                        background: AURA_PRIMARY, color: "#fff",
+                        fontSize: "12px", fontWeight: "700", cursor: "pointer",
+                      }}
+                    >
+                      View Studio
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {post.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        style={{
+                          display: "inline-block", padding: "4px 10px", borderRadius: 999,
+                          background: "#f3e8ff", color: AURA_PRIMARY, fontSize: "11px", fontWeight: "600",
+                        }}
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ const navItems = [
   { name: "Profile", path: "/profile", icon: profileIcon },
 ];
 
-export default function Layout({ darkMode, setDarkMode }) {
+export default function Layout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [orders, setOrders] = useState([]);

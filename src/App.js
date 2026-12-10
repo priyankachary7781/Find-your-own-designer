@@ -24,7 +24,6 @@ import Layout from "./designer/pages/Layout";
 import { ToastContainer } from "react-toastify";
 
 function App() {
-  const [darkMode, setDarkMode] = useState(false);
   const [user, setUser] = useState({
     name: "",
     location: "",
@@ -62,7 +61,7 @@ function App() {
 
   return (
     <BrowserRouter>
-      <div className={darkMode ? "dark-theme" : ""}>
+      <div className="app-root">
         <ToastContainer position="top-right" autoClose={2500} hideProgressBar={false} newestOnTop closeOnClick pauseOnHover draggable pauseOnFocusLoss />
         <Routes>
           {/* Splash / Landing */}
@@ -72,7 +71,7 @@ function App() {
           <Route path="/explore" element={<Explore />} />
 
           {/* Persistent App Layout */}
-          <Route element={<Layout darkMode={darkMode} setDarkMode={setDarkMode} />}>
+          <Route element={<Layout />}>
             <Route path="/home" element={<Home />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/smart-calendar" element={<SmartCalendar />} />
@@ -80,7 +79,7 @@ function App() {
             <Route path="/profile" element={<Profile user={user} />} />
             <Route path="/my-orders" element={<MyOrders />} />
             <Route path="/requests" element={<Requests />} />
-            <Route path="/edit-profile" element={<EditProfile user={user} setUser={setUser} darkMode={darkMode} setDarkMode={setDarkMode} />} />
+            <Route path="/edit-profile" element={<EditProfile user={user} setUser={setUser} />} />
             <Route path="/designer/:id" element={<DesignerProfile />} />
           </Route>
 

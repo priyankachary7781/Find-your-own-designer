@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
-import "./Profile.css";
+
+const AURA_PRIMARY = "#5A2D82";
+const AURA_BG = "#EDE9F0";
+const AURA_CARD = "#fff";
+const AURA_TEXT_DARK = "#3B165F";
+const AURA_TEXT_MUTED = "#6b6b8a";
+const AURA_BORDER = "#e3d8f2";
 
 export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumbai", expertise: ["Silk", "Suits", "Alterations", "Bridal", "Custom Drapes"] } }) {
   const navigate = useNavigate();
@@ -41,83 +47,151 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
   };
 
   return (
-    <div className="profile-shell">
-      <button className="logout-button" type="button" onClick={handleLogout}>
-        Logout
-      </button>
-
-      <div className="profile-header">
-        <div className="profile-picture-card">
-          <div className="profile-picture">{user.name.charAt(0)}</div>
-          <button className="edit-avatar-btn">
-            <span className="material-symbols-outlined">edit</span>
-            Edit
+    <div style={{ minHeight: "100vh", background: AURA_BG, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+      <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+          <div></div>
+          <button className="logout-button" type="button" onClick={handleLogout} style={{
+            display: "flex", alignItems: "center", gap: 8,
+            padding: "10px 16px", height: 44, borderRadius: 12,
+            border: `1px solid ${AURA_BORDER}`, background: "#fff",
+            color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "600",
+            cursor: "pointer", boxSizing: "border-box", marginLeft: "auto",
+          }}>
+            Logout
           </button>
         </div>
 
-        <div className="profile-details">
-          <div>
-            <h1>{user.name}</h1>
-            <p className="profile-bio">
-              {user.bio || "Add a short introduction to your tailoring work."}
-            </p>
+        <div className="profile-header" style={{ marginBottom: 24 }}>
+          <div className="profile-picture-card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            <div className="profile-picture" style={{
+              width: 60, height: 60, borderRadius: "50%", background: AURA_PRIMARY,
+              color: "#fff", fontSize: "24px", fontWeight: "800",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              {user.name.charAt(0)}
+            </div>
           </div>
 
-          <div className="profile-meta">
-            <div className="meta-pill">Location: {user.location}</div>
-            <div className="meta-pill"><span className="rating">⭐ {user.rating || 0} ({user.reviewCount || 0})</span></div>
+          <div className="profile-details" style={{ marginTop: 12 }}>
+            <div>
+              <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: "800", color: AURA_TEXT_DARK }}>{user.name}</h1>
+              <p className="profile-bio" style={{ margin: 0, fontSize: "14px", color: AURA_TEXT_MUTED, lineHeight: 1.5 }}>
+                {user.bio || "Add a short introduction to your tailoring work."}
+              </p>
+            </div>
+
+            <div className="profile-meta" style={{ display: "flex", gap: 14, marginTop: 12 }}>
+              <div className="meta-pill" style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                padding: "6px 12px", borderRadius: 10, background: "#fff",
+                border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
+              }}>
+                📍 {user.location}
+              </div>
+              <div className="meta-pill" style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                padding: "6px 12px", borderRadius: 10, background: "#fff",
+                border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
+              }}>
+                <span className="rating">⭐ {user.rating || 0}</span> ({user.reviewCount || 0})
+              </div>
+            </div>
+
+            <div className="specialty-tags" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
+              {(user.specialization || user.capabilities || []).map((tag) => (
+                <div key={tag} className="specialty-tag" style={{
+                  display: "inline-block", padding: "4px 10px", borderRadius: 999,
+                  background: "#f3e8ff", color: AURA_PRIMARY, fontSize: "11px", fontWeight: "600",
+                }}>
+                  {tag}
+                </div>
+              ))}
+            </div>
+
+            <div className="profile-actions" style={{ display: "flex", gap: 10, marginTop: 16 }}>
+              <button className="edit-profile-btn" onClick={() => navigate('/edit-profile')} style={{
+                padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
+                background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
+                cursor: "pointer", boxSizing: "border-box",
+              }}>
+                Edit Profile
+              </button>
+              <button className="secondary-button" onClick={() => navigate('/my-orders')} style={{
+                padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_BORDER}`,
+                background: "#fff", color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "700",
+                cursor: "pointer", boxSizing: "border-box",
+              }}>
+                My Orders
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="stats-row" style={{ display: "flex", gap: 12, marginBottom: 24 }}>
+          <div className="stat-card" style={{
+            flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
+            border: `1px solid ${AURA_BORDER}`, textAlign: "center",
+          }}>
+            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>84</strong>
+            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Total Posts</span>
+          </div>
+          <div className="stat-card" style={{
+            flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
+            border: `1px solid ${AURA_BORDER}`, textAlign: "center",
+          }}>
+            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>210</strong>
+            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Orders Accepted</span>
+          </div>
+        </div>
+
+        <section className="designs-section">
+          <div className="designs-header" style={{ marginBottom: 16 }}>
+            <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: AURA_TEXT_DARK }}>Designs</h2>
           </div>
 
-          <div className="specialty-tags">
-            {(user.specialization || user.capabilities || []).map((tag) => (
-              <div key={tag} className="specialty-tag">
-                {tag}
+          <div className="designs-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12 }}>
+            <div className="upload-card" style={{
+              gridColumn: "1 / -1", borderRadius: 16, background: "#fff",
+              border: `2px dashed ${AURA_BORDER}`, padding: "20px",
+              textAlign: "center", cursor: "pointer", transition: "all 0.2s",
+            }}>
+              <button className="upload-button" type="button" onClick={() => uploadInput.current?.click()} disabled={uploading} style={{
+                display: "flex", alignItems: "center", gap: 8,
+                background: "none", border: "none", color: AURA_PRIMARY,
+                fontSize: "14px", fontWeight: "700", cursor: uploading ? "not-allowed" : "pointer",
+                padding: 0,
+              }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>add</span>
+                {uploading ? "Uploading…" : "Upload New Design"}
+              </button>
+              <input ref={uploadInput} type="file" accept="image/*" onChange={handlePortfolioUpload} hidden />
+            </div>
+
+            {portfolioImages.map((image, index) => (
+              <div key={image} className="design-card" style={{
+                position: "relative", aspectRatio: "4 / 5", borderRadius: 16, overflow: "hidden", background: "#f5f2fa",
+              }}>
+                <img src={image} alt={`Portfolio item ${index + 1}`} style={{
+                  width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
+                  display: "block",
+                }} />
+                <div className="design-overlay" style={{
+                  position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)",
+                  display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 12,
+                }}>
+                  <div className="overlay-top" style={{
+                    background: "rgba(255,255,255,0.85)", color: AURA_TEXT_DARK,
+                    padding: "6px 12px", borderRadius: 8, fontSize: "12px", fontWeight: "700",
+                  }}>
+                    Portfolio item {index + 1}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
-
-          <div className="profile-actions">
-            <button className="edit-profile-btn" onClick={() => navigate('/edit-profile')}>Edit Profile</button>
-            <button className="secondary-button" onClick={() => navigate('/my-orders')}>My Orders</button>
-          </div>
-        </div>
+        </section>
       </div>
-
-      <div className="stats-row">
-        <div className="stat-card">
-          <strong>84</strong>
-          <span>Total Posts</span>
-        </div>
-        <div className="stat-card">
-          <strong>210</strong>
-          <span>Orders Accepted</span>
-        </div>
-      </div>
-
-      <section className="designs-section">
-        <div className="designs-header">
-          <h2>Designs</h2>
-        </div>
-
-        <div className="designs-grid">
-          <div className="upload-card">
-            <button className="upload-button" type="button" onClick={() => uploadInput.current?.click()} disabled={uploading}>
-              <span className="material-symbols-outlined">add</span>
-              {uploading ? "Uploading..." : "Upload New Design"}
-            </button>
-            <input ref={uploadInput} type="file" accept="image/*" onChange={handlePortfolioUpload} hidden />
-          </div>
-
-          {portfolioImages.map((image, index) => (
-            <div key={image} className="design-card">
-              <img src={image} alt={`Portfolio item ${index + 1}`} />
-              <div className="design-overlay">
-                <div className="overlay-top">Portfolio item {index + 1}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
