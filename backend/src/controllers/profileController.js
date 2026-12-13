@@ -1,20 +1,69 @@
-// TODO: Replace with database persistence (Mongoose User / TailorProfile models)
-const store = require("../mock/store");
+const User = require("../models/User");
+const TailorProfile = require("../models/TailorProfile");
+const { deleteImage, isConfigured } = require("../services/cloudinaryService");
+const { toImageUrl, normalizeImageArray, getPublicId } = require("../utils/imageAsset");
 
-const { users, tailorProfiles, generateId, publicUser, publicTailorProfile, nowIso } = store;
+function publicUser(user) {
+  return {
+    id: user._id.toString(),
+    _id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    phone: user.phone || "",
+    location: user.location || "",
+    bio: user.bio || "",
+    role: user.role,
+    profileImage: toImageUrl(user.profileImage),
+    startingPrice: user.startingPrice || 0,
+  };
+}
+
+function publicTailorProfile(profile, user) {
+  return {
+    id: profile._id.toString(),
+    _id: profile._id.toString(),
+    user: user
+      ? {
+          id: user._id.toString(),
+          _id: user._id.toString(),
+          name: user.name,
+          profileImage: toImageUrl(user.profileImage),
+          location: user.location || "",
+        }
+      : { id: profile.user, _id: profile.user, name: "", profileImage: "", location: "" },
+    businessName: profile.businessName || "",
+    bio: profile.bio || "",
+    specialization: profile.specialization || [],
+    serviceTypes: profile.serviceTypes || [],
+    location: profile.location || "",
+    coordinates: profile.coordinates,
+    startingPrice: profile.startingPrice || 0,
+    priceRange: profile.priceRange || {},
+    portfolioImages: normalizeImageArray(profile.portfolioImages),
+    rating: profile.rating || 0,
+    reviewCount: profile.reviewCount || 0,
+    verificationStatus: profile.verificationStatus || "PENDING",
+    blockedDates: profile.blockedDates || [],
+    maxDailyOrders: profile.maxDailyOrders || 4,
+  };
+}
 
 async function getCurrentProfile(req, res, next) {
   try {
-    const user = users.find((u) => u.id === req.user.id);
+    const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: "User not found" });
 
-    const tailorProfile = user.role === "TAILOR"
-      ? tailorProfiles.find((p) => p.user === user._id) || null
-      : null;
+    let tailorProfile = null;
+    if (user.role === "TAILOR") {
+      const profile = await TailorProfile.findOne({ user: user._id });
+      if (profile) {
+        tailorProfile = publicTailorProfile(profile, user);
+      }
+    }
 
     return res.status(200).json({
       user: publicUser(user),
-      tailorProfile: tailorProfile ? publicTailorProfile(tailorProfile, user) : null,
+      tailorProfile,
     });
   } catch (error) {
     return next(error);
@@ -23,15 +72,28 @@ async function getCurrentProfile(req, res, next) {
 
 async function updateCurrentProfile(req, res, next) {
   try {
-    const user = users.find((u) => u.id === req.user.id);
+    const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: "User not found" });
 
     const { name, phone, location, bio, profileImage } = req.body;
-    if (name !== undefined) user.name = name;
+    const oldProfileImage = user.profileImage;
+    if (name !== undefined) user.name = name.trim();
     if (phone !== undefined) user.phone = phone;
     if (location !== undefined) user.location = location;
     if (bio !== undefined && user.role !== "TAILOR") user.bio = bio;
     if (profileImage !== undefined) user.profileImage = profileImage;
+    await user.save();
+
+    if (profileImage !== undefined && profileImage !== oldProfileImage) {
+      const oldPublicId = getPublicId(oldProfileImage);
+      if (oldPublicId && isConfigured) {
+        try {
+          await deleteImage(oldPublicId);
+        } catch (deleteError) {
+          console.error("[profile] Failed to delete old profile image from Cloudinary:", oldPublicId, deleteError.message);
+        }
+      }
+    }
 
     let tailorProfile = null;
     if (user.role === "TAILOR") {
@@ -53,12 +115,9 @@ async function updateCurrentProfile(req, res, next) {
           .map((field) => [field, req.body[field]])
       );
 
-      let profile = tailorProfiles.find((p) => p.user === user._id);
+      let profile = await TailorProfile.findOne({ user: user._id });
       if (!profile) {
-        const profileId = generateId();
-        profile = {
-          id: profileId,
-          _id: profileId,
+        profile = await TailorProfile.create({
           user: user._id,
           businessName: "",
           bio: "",
@@ -73,11 +132,10 @@ async function updateCurrentProfile(req, res, next) {
           verificationStatus: "PENDING",
           blockedDates: [],
           maxDailyOrders: 4,
-          createdAt: nowIso(),
-        };
-        tailorProfiles.push(profile);
+        });
       }
       Object.assign(profile, updates);
+      await profile.save();
       tailorProfile = publicTailorProfile(profile, user);
     }
 

@@ -44,7 +44,7 @@ const tailorProfileSchema = new mongoose.Schema(
     coordinates: { type: geoPointSchema, default: undefined },
     startingPrice: { type: Number, min: 0, default: 0 },
     priceRange: { type: priceRangeSchema, default: () => ({}) },
-    portfolioImages: [{ type: String, trim: true }],
+    portfolioImages: [{ type: mongoose.Schema.Types.Mixed, default: "" }],
     rating: { type: Number, min: 0, max: 5, default: 0 },
     reviewCount: { type: Number, min: 0, default: 0 },
     verificationStatus: {

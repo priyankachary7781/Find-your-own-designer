@@ -12,10 +12,6 @@ const AURA_BORDER = "#e3d8f2";
 
 export default function CustomerHome() {
   const [search, setSearch] = useState("");
-  const [location, setLocation] = useState("");
-  const [serviceType, setServiceType] = useState("");
-  const [radiusKm, setRadiusKm] = useState(25);
-  const [coordinates, setCoordinates] = useState(null);
   const [designers, setDesigners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -27,13 +23,6 @@ export default function CustomerHome() {
     let active = true;
     const query = new URLSearchParams();
     if (search.trim()) query.set("search", search.trim());
-    if (location.trim()) query.set("location", location.trim());
-    if (serviceType.trim()) query.set("serviceType", serviceType.trim());
-    if (coordinates) {
-      query.set("latitude", coordinates.latitude);
-      query.set("longitude", coordinates.longitude);
-      query.set("radiusKm", radiusKm);
-    }
     setLoading(true);
     api.get(`/tailors?${query.toString()}`)
       .then(({ tailors }) => {
@@ -65,18 +54,7 @@ export default function CustomerHome() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [search, location, serviceType, coordinates, radiusKm]);
-
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error("Location is not available in this browser");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => setCoordinates({ latitude: coords.latitude, longitude: coords.longitude }),
-      () => toast.error("Unable to access your location")
-    );
-  };
+  }, [search]);
 
   const handleLike = (e, id) => {
     e.stopPropagation();
@@ -95,15 +73,6 @@ export default function CustomerHome() {
     <div style={{ minHeight: "100vh", background: AURA_BG, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
       <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ margin: 0, fontSize: "28px", fontWeight: "800", color: AURA_TEXT_DARK, lineHeight: 1.2 }}>
-            Find your perfect designer
-          </h1>
-          <p style={{ margin: "6px 0 0", fontSize: "15px", color: AURA_TEXT_MUTED }}>
-            Browse curated experts, compare styles, and request custom work in one place.
-          </p>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK, textTransform: "uppercase", letterSpacing: "0.5px" }}>Search designers, styles, collections</label>
             <input
@@ -123,77 +92,6 @@ export default function CustomerHome() {
                 outline: "none",
               }}
             />
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK, textTransform: "uppercase", letterSpacing: "0.5px" }}>Location</label>
-            <input
-              placeholder="e.g. Mumbai, Delhi"
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px 14px",
-                height: 44,
-                borderRadius: 12,
-                border: `1px solid ${AURA_BORDER}`,
-                background: "#fff",
-                fontSize: "14px",
-                color: AURA_TEXT_DARK,
-                boxSizing: "border-box",
-                outline: "none",
-              }}
-            />
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK, textTransform: "uppercase", letterSpacing: "0.5px" }}>Service type</label>
-            <input
-              placeholder="e.g. Stitching, Alterations, Draping"
-              value={serviceType}
-              onChange={(event) => setServiceType(event.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px 14px",
-                height: 44,
-                borderRadius: 12,
-                border: `1px solid ${AURA_BORDER}`,
-                background: "#fff",
-                fontSize: "14px",
-                color: AURA_TEXT_DARK,
-                boxSizing: "border-box",
-                outline: "none",
-              }}
-            />
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
-            <button type="button" onClick={useMyLocation} style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "10px 16px", height: 44,
-              borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-              background: "#fff", color: AURA_TEXT_DARK,
-              fontSize: "13px", fontWeight: "600",
-              cursor: "pointer", boxSizing: "border-box",
-            }}>
-              📍 Use my location
-            </button>
-            {coordinates && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <label style={{ fontSize: "12px", fontWeight: "600", color: AURA_TEXT_MUTED, textTransform: "uppercase", letterSpacing: "0.5px" }}>Within km</label>
-                <input
-                  type="number" min="1" max="500"
-                  value={radiusKm}
-                  onChange={(event) => setRadiusKm(Number(event.target.value) || 1)}
-                  style={{
-                    width: 90, padding: "10px 12px", height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                    boxSizing: "border-box", outline: "none",
-                  }}
-                />
-              </div>
-            )}
           </div>
         </div>
 

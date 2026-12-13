@@ -1,35 +1,38 @@
-// TODO: Replace with database persistence (Mongoose TailorProfile / User / Review models)
-const store = require("../mock/store");
-
-const { users, tailorProfiles, reviews, publicTailorProfile } = store;
+const mongoose = require("mongoose");
+const TailorProfile = require("../models/TailorProfile");
+const User = require("../models/User");
+const Review = require("../models/Review");
+const { toImageUrl, normalizeImageArray } = require("../utils/imageAsset");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function matchSearch(profile, searchTerm) {
-  if (!searchTerm) return true;
-  const term = searchTerm.toLowerCase();
-  return (
-    (profile.businessName || "").toLowerCase().includes(term) ||
-    (profile.bio || "").toLowerCase().includes(term) ||
-    (profile.specialization || []).some((s) => s.toLowerCase().includes(term)) ||
-    (profile.serviceTypes || []).some((s) => s.toLowerCase().includes(term)) ||
-    (profile.location || "").toLowerCase().includes(term)
-  );
-}
-
-function populateProfile(profile) {
-  const user = users.find((u) => u.id === profile.user) || users.find((u) => u.id === profile._id);
+function publicTailorProfile(profile, user) {
   return {
-    ...publicTailorProfile(profile),
+    id: profile._id.toString(),
+    _id: profile._id.toString(),
     user: user
       ? {
-          id: user.id,
-          _id: user._id,
+          id: user._id.toString(),
+          _id: user._id.toString(),
           name: user.name,
-          profileImage: user.profileImage || "",
+          profileImage: toImageUrl(user.profileImage),
           location: user.location || "",
         }
       : { id: profile.user, _id: profile.user, name: "", profileImage: "", location: "" },
+    businessName: profile.businessName || "",
+    bio: profile.bio || "",
+    specialization: profile.specialization || [],
+    serviceTypes: profile.serviceTypes || [],
+    location: profile.location || "",
+    coordinates: profile.coordinates,
+    startingPrice: profile.startingPrice || 0,
+    priceRange: profile.priceRange || {},
+    portfolioImages: normalizeImageArray(profile.portfolioImages),
+    rating: profile.rating || 0,
+    reviewCount: profile.reviewCount || 0,
+    verificationStatus: profile.verificationStatus || "PENDING",
+    blockedDates: profile.blockedDates || [],
+    maxDailyOrders: profile.maxDailyOrders || 4,
   };
 }
 
@@ -47,22 +50,30 @@ async function listTailors(req, res, next) {
     } = req.query;
 
     const searchTerm = String(q || search || "").trim();
-    let results = tailorProfiles.filter((profile) => matchSearch(profile, searchTerm));
+    const filter = {};
+
+    if (searchTerm) {
+      const regex = new RegExp(escapeRegex(searchTerm), "i");
+      filter.$or = [
+        { businessName: { $regex: regex } },
+        { bio: { $regex: regex } },
+        { specialization: { $in: [new RegExp(escapeRegex(searchTerm), "i")] } },
+        { serviceTypes: { $in: [new RegExp(escapeRegex(searchTerm), "i")] } },
+        { location: { $regex: regex } },
+      ];
+    }
 
     if (serviceType) {
-      const regex = new RegExp(`^${escapeRegex(String(serviceType))}$`, "i");
-      results = results.filter((p) => (p.serviceTypes || []).some((s) => regex.test(s)));
+      filter.serviceTypes = serviceType;
     }
     if (specialization) {
-      const regex = new RegExp(escapeRegex(String(specialization)), "i");
-      results = results.filter((p) => (p.specialization || []).some((s) => regex.test(s)));
+      filter.specialization = specialization;
     }
     if (location) {
-      const regex = new RegExp(escapeRegex(String(location)), "i");
-      results = results.filter((p) => regex.test(p.location || ""));
+      filter.location = new RegExp(escapeRegex(String(location)), "i");
     }
 
-    // Simple radius filter: include all when coordinates are provided (mock data is limited)
+    // Validate coordinates if provided (mirrors mock behavior)
     if (latitude !== undefined || longitude !== undefined) {
       const lat = Number(latitude);
       const lng = Number(longitude);
@@ -71,10 +82,12 @@ async function listTailors(req, res, next) {
       }
     }
 
-    const tailors = results
-      .map((profile) => populateProfile(profile))
-      .sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.reviewCount || 0) - (a.reviewCount || 0))
-      .slice(0, 100);
+    const profiles = await TailorProfile.find(filter)
+      .populate("user", "name profileImage location")
+      .sort({ rating: -1, reviewCount: -1 })
+      .limit(100);
+
+    const tailors = profiles.map((profile) => publicTailorProfile(profile, profile.user));
 
     return res.status(200).json({ tailors });
   } catch (error) {
@@ -85,27 +98,37 @@ async function listTailors(req, res, next) {
 async function getTailor(req, res, next) {
   try {
     const id = req.params.id;
-    const profile = tailorProfiles.find((p) => p.id === id || p._id === id || p.user === id);
+
+    // Find tailor profile by profile _id or by associated user _id
+    const profile = await TailorProfile.findOne({
+      $or: [
+        ...(mongoose.Types.ObjectId.isValid(id) ? [{ _id: id }] : []),
+        { user: id },
+      ],
+    }).populate("user", "name profileImage location");
+
     if (!profile) return res.status(404).json({ message: "Tailor not found" });
 
-    const tailor = populateProfile(profile);
+    const tailor = publicTailorProfile(profile, profile.user);
 
-    const tailorReviews = reviews
-      .filter((r) => r.tailor === profile.user)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .map((r) => {
-        const customer = users.find((u) => u.id === r.customer);
-        return {
-          ...r,
-          id: r.id,
-          _id: r._id,
-          customer: customer
-            ? { id: customer.id, _id: customer._id, name: customer.name, profileImage: customer.profileImage || "" }
-            : { id: r.customer, _id: r.customer, name: "Customer", profileImage: "" },
-        };
-      });
+    const tailorReviews = await Review.find({ tailor: profile.user })
+      .sort({ createdAt: -1 })
+      .populate("customer", "name profileImage")
+      .exec();
 
-    return res.status(200).json({ tailor, reviews: tailorReviews });
+    const reviews = tailorReviews.map((r) => ({
+      id: r._id.toString(),
+      _id: r._id.toString(),
+      customer: r.customer
+        ? { id: r.customer._id.toString(), _id: r.customer._id.toString(), name: r.customer.name, profileImage: toImageUrl(r.customer.profileImage) }
+        : { id: r.customer, _id: r.customer, name: "Customer", profileImage: "" },
+      rating: r.rating,
+      comment: r.comment,
+      finishedImages: normalizeImageArray(r.finishedImages),
+      createdAt: r.createdAt,
+    }));
+
+    return res.status(200).json({ tailor, reviews });
   } catch (error) {
     return next(error);
   }

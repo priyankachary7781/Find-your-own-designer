@@ -26,7 +26,7 @@ const orderRequestSchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 5000, default: "" },
     fabricDetails: { type: String, trim: true, maxlength: 1000, default: "" },
     fabricProvided: { type: Boolean, default: false },
-    referenceImages: [{ type: String, trim: true }],
+    referenceImages: [{ type: mongoose.Schema.Types.Mixed, default: "" }],
     targetDeliveryDate: { type: Date, required: true },
     trialDate: { type: Date },
     status: {

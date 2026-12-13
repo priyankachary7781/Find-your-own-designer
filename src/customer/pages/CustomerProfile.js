@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
+import { toImageUrl } from "../../utils/imageAsset";
 
 const AURA_PRIMARY = "#5A2D82";
 const AURA_BG = "#EDE9F0";
@@ -9,6 +10,9 @@ const AURA_CARD = "#fff";
 const AURA_TEXT_DARK = "#3B165F";
 const AURA_TEXT_MUTED = "#6b6b8a";
 const AURA_BORDER = "#e3d8f2";
+
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const initialProfile = {
   name: "Asha Kapoor",
@@ -70,6 +74,10 @@ export default function CustomerProfile() {
   const [formData, setFormData] = useState(initialUploadForm);
   const [hoverRating, setHoverRating] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [locationCaptured, setLocationCaptured] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -80,7 +88,7 @@ export default function CustomerProfile() {
         name: user.name || "",
         location: user.location || "",
         bio: user.bio || "",
-        avatar: user.profileImage || "",
+        avatar: toImageUrl(user.profileImage),
       }));
     }).catch((error) => toast.error(error.message || "Unable to load profile"));
     return () => { active = false; };
@@ -90,16 +98,71 @@ export default function CustomerProfile() {
     setProfile((prev) => ({ ...prev, [field]: value }));
   };
 
+  const validateFile = (file) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return "Only JPEG, PNG, and WebP images are allowed.";
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      return "Image exceeds 8 MB size limit.";
+    }
+    if (file.size === 0) {
+      return "File is empty.";
+    }
+    return null;
+  };
+
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const error = validateFile(file);
+    if (error) {
+      toast.error(error);
+      event.target.value = "";
+      return;
+    }
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const removePhotoPreview = () => {
+    if (photoPreview && photoPreview.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+    setPhotoFile(null);
+    setPhotoPreview(null);
+  };
+
   const saveProfile = async () => {
     setSaving(true);
     try {
+      let profileImageValue = profile.avatar;
+      if (photoFile) {
+        const formData = new FormData();
+        formData.append("file", photoFile);
+        const uploaded = await api.post("/upload", formData);
+        profileImageValue = {
+          url: uploaded.url,
+          publicId: uploaded.publicId,
+          format: uploaded.format,
+          width: uploaded.width,
+          height: uploaded.height,
+          bytes: uploaded.bytes,
+        };
+        if (photoPreview && photoPreview.startsWith("blob:")) {
+          URL.revokeObjectURL(photoPreview);
+        }
+      }
+
       const result = await api.put("/profile", {
         name: profile.name,
         location: profile.location,
         bio: profile.bio,
+        profileImage: profileImageValue,
       });
-      setProfile((current) => ({ ...current, ...result.user }));
+      setProfile((current) => ({ ...current, ...result.user, avatar: toImageUrl(result.user.profileImage) }));
       setIsEditing(false);
+      setPhotoFile(null);
+      setPhotoPreview(null);
       toast.success("Profile saved");
     } catch (error) {
       toast.error(error.message || "Unable to save profile");
@@ -123,6 +186,11 @@ export default function CustomerProfile() {
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const error = validateFile(file);
+    if (error) {
+      toast.error(error);
+      return;
+    }
     setFormData((prev) => ({
       ...prev,
       imageFile: file,
@@ -151,6 +219,20 @@ export default function CustomerProfile() {
     handleModalClose();
   };
 
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("Geolocation is not available in this browser");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        setLocationCaptured(true);
+        toast.success("Location updated");
+      },
+      () => toast.error("Unable to access your location")
+    );
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: AURA_BG, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
       <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
@@ -162,11 +244,37 @@ export default function CustomerProfile() {
           }}>
             <div className="customer-profile-hero" style={{
               display: "flex", alignItems: "center", gap: 14, padding: "20px",
+              position: "relative",
             }}>
-              <img src={profile.avatar} alt={profile.name} className="customer-profile-avatar" style={{
-                width: 56, height: 56, borderRadius: "50%", objectFit: "cover",
-                border: `2px solid ${AURA_PRIMARY}`,
-              }} />
+              {photoPreview ? (
+                <img src={photoPreview} alt={profile.name} className="customer-profile-avatar" style={{
+                  width: 56, height: 56, borderRadius: "50%", objectFit: "cover",
+                  border: `2px solid ${AURA_PRIMARY}`,
+                }} />
+              ) : profile.avatar ? (
+                <img src={profile.avatar} alt={profile.name} className="customer-profile-avatar" style={{
+                  width: 56, height: 56, borderRadius: "50%", objectFit: "cover",
+                  border: `2px solid ${AURA_PRIMARY}`,
+                }} />
+              ) : (
+                <div className="customer-profile-avatar" style={{
+                  width: 56, height: 56, borderRadius: "50%", background: AURA_PRIMARY,
+                  color: "#fff", fontSize: "22px", fontWeight: "800",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>
+                  {profile.name.charAt(0)}
+                </div>
+              )}
+              {photoFile && (
+                <button type="button" onClick={removePhotoPreview} style={{
+                  position: 'absolute', top: 12, right: 12,
+                  width: 24, height: 24, borderRadius: '50%', border: 'none',
+                  background: '#ff4d4d', color: '#fff', cursor: 'pointer', fontSize: '14px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  ×
+                </button>
+              )}
               <div>
                 <p className="customer-profile-role" style={{ margin: "0 0 4px", fontSize: "12px", fontWeight: "700", color: AURA_TEXT_MUTED, textTransform: "uppercase", letterSpacing: "0.5px" }}>Customer Account</p>
                 {isEditing ? (
@@ -185,17 +293,28 @@ export default function CustomerProfile() {
                   <h1 style={{ margin: 0, fontSize: "22px", fontWeight: "800", color: AURA_TEXT_DARK }}>{profile.name}</h1>
                 )}
                 {isEditing ? (
-                  <input
-                    className="customer-profile-input"
-                    value={profile.location}
-                    onChange={(e) => handleChange("location", e.target.value)}
-                    style={{
-                      width: "100%", padding: "10px 14px", height: 44,
-                      borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                      background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                      boxSizing: "border-box", outline: "none",
-                    }}
-                  />
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label style={{ fontSize: '12px', fontWeight: '600', color: AURA_TEXT_MUTED, marginBottom: 4 }}>Profile Photo</label>
+                    <label style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      background: '#fff', border: `1px solid ${AURA_BORDER}`,
+                      borderRadius: 8, padding: '6px 10px', fontSize: '13px',
+                      color: AURA_PRIMARY, cursor: 'pointer',
+                    }}>
+                      Change Photo
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} style={{ display: "none" }} disabled={uploadingPhoto} />
+                    </label>
+                    {uploadingPhoto && <span style={{ fontSize: '11px', color: AURA_PRIMARY, marginTop: 2, display: 'block' }}>Uploading…</span>}
+                    {photoFile && (
+                      <button type="button" onClick={removePhotoPreview} style={{
+                        background: '#ff4d4d', color: '#fff', border: 'none',
+                        borderRadius: 6, width: 20, height: 20, fontSize: '12px',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                      }}>
+                        ×
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <p className="customer-profile-location" style={{ margin: 0, fontSize: "14px", color: AURA_TEXT_MUTED }}>{profile.location} · {profile.membership}</p>
                 )}
@@ -245,6 +364,7 @@ export default function CustomerProfile() {
                   onClick={() => {
                     setProfile(initialProfile);
                     setIsEditing(false);
+                    removePhotoPreview();
                   }}
                   style={{
                     flex: 1, padding: "12px", borderRadius: 14, border: `1px solid ${AURA_BORDER}`,
@@ -304,7 +424,7 @@ export default function CustomerProfile() {
             </div>
 
             <div className="customer-recommendations-grid" style={{
-              display: "grid", gridTemplateColumns: "1fr", gap: 16, padding: "0 20px 20px",
+              display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '20px', padding: "0 20px 20px",
             }}>
               {uploadedDesigns.map((item) => (
                 <article className="customer-recommendation-card" key={item.id} style={{
@@ -388,7 +508,7 @@ export default function CustomerProfile() {
                 }}>
                   <span className="customer-upload-dropzone-title" style={{ fontSize: "14px", fontWeight: "700", color: AURA_TEXT_DARK }}>Choose an image</span>
                   <span className="customer-upload-dropzone-copy" style={{ fontSize: "13px", color: AURA_TEXT_MUTED }}>PNG, JPG, or WEBP from your device</span>
-                  <input id="design-image" type="file" accept="image/*" onChange={handleFileChange} style={{ display: "none" }} />
+                  <input id="design-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} style={{ display: "none" }} />
                 </label>
 
                 {formData.imagePreview && (

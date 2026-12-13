@@ -77,6 +77,7 @@ function App() {
             <Route path="/smart-calendar" element={<SmartCalendar />} />
             <Route path="/messages" element={<Messages />} />
             <Route path="/profile" element={<Profile user={user} />} />
+            <Route path="/profile/:id" element={<Profile user={user} />} />
             <Route path="/my-orders" element={<MyOrders />} />
             <Route path="/requests" element={<Requests />} />
             <Route path="/edit-profile" element={<EditProfile user={user} setUser={setUser} />} />

@@ -23,17 +23,34 @@ export default function Layout() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [orders, setOrders] = useState([]);
-  const notifications = orders.filter((order) => order.status === "PENDING").map((order) => ({
-    ...order,
-    id: order._id,
-    customer: order.customer?.name || "Customer",
-    location: order.customer?.location || "",
-    design: order.dressType,
-    date: order.targetDeliveryDate,
-    sizeRequirements: [],
-    extraRequests: [order.description, order.fabricDetails].filter(Boolean),
-    referenceImage: order.referenceImages?.[0],
-  }));
+  const notifications = orders
+    .filter((order) => order.status === "PENDING" && order.direction === "incoming")
+    .map((order) => ({
+      ...order,
+      id: order._id,
+      customer: order.customer?.name || "Customer",
+      location: order.customer?.location || "",
+      design: order.dressType,
+      date: order.targetDeliveryDate,
+      sizeRequirements: [],
+      extraRequests: [order.description, order.fabricDetails].filter(Boolean),
+      referenceImage: order.referenceImages?.[0],
+    }));
+
+  const sentRequests = orders
+    .filter((order) => order.direction === "sent")
+    .map((order) => ({
+      ...order,
+      id: order._id,
+      customer: order.tailor?.name || "Designer",
+      location: order.tailor?.location || "",
+      design: order.dressType,
+      date: order.targetDeliveryDate,
+      sizeRequirements: [],
+      extraRequests: [order.description, order.fabricDetails].filter(Boolean),
+      referenceImage: order.referenceImages?.[0],
+    }));
+
   const acceptedJobs = orders.filter((order) => !["PENDING", "REJECTED", "COMPLETED"].includes(order.status));
   const sidebarWidth = sidebarOpen ? 220 : 60;
   const headerHeight = 72;
@@ -81,6 +98,7 @@ export default function Layout() {
       activityMap={{ Messages: notifications.length, Profile: acceptedJobs.length }}
       outletContext={{
         requests: notifications,
+        sentRequests,
         acceptRequest,
         rejectRequest,
         acceptedJobs,

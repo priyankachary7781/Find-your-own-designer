@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
+import { toImageUrl, getPublicId, isCloudinaryAsset, normalizeImageArray } from "../../utils/imageAsset";
+import DesignerPortfolioModal from "../../customer/pages/DesignerPortfolioModal";
 
 const AURA_PRIMARY = "#5A2D82";
 const AURA_BG = "#EDE9F0";
@@ -10,25 +12,92 @@ const AURA_TEXT_DARK = "#3B165F";
 const AURA_TEXT_MUTED = "#6b6b8a";
 const AURA_BORDER = "#e3d8f2";
 
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumbai", expertise: ["Silk", "Suits", "Alterations", "Bridal", "Custom Drapes"] } }) {
   const navigate = useNavigate();
   const uploadInput = useRef(null);
-  const [portfolioImages, setPortfolioImages] = useState(user.portfolioImages || []);
+
+  const { id: urlId } = useParams();
+  const loggedInUser = JSON.parse(localStorage.getItem("authUser") || "{}");
+  const loggedInUserId = loggedInUser.id;
+  const isOwnProfile = !urlId || urlId === loggedInUserId;
+  const [viewedUser, setViewedUser] = useState(null);
+  const displayUser = viewedUser || user;
+
+  const [portfolioImages, setPortfolioImages] = useState(() => normalizeImageArray(displayUser.portfolioImages));
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(new Set());
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
 
   useEffect(() => {
-    setPortfolioImages(user.portfolioImages || []);
-  }, [user.portfolioImages]);
+    setPortfolioImages(() => normalizeImageArray(displayUser.portfolioImages));
+  }, [displayUser.portfolioImages]);
+
+  useEffect(() => {
+    if (urlId && urlId !== loggedInUserId) {
+      api.get(`/tailors/${urlId}`)
+        .then(({ tailor }) => {
+          setViewedUser({
+            id: tailor.user?._id || tailor.user?.id || urlId,
+            name: tailor.businessName || tailor.user?.name || "",
+            profileImage: toImageUrl(tailor.user?.profileImage),
+            bio: tailor.bio || "",
+            location: tailor.location || "",
+            specialization: tailor.specialization || [],
+            capabilities: tailor.serviceTypes || [],
+            portfolioImages: normalizeImageArray(tailor.portfolioImages),
+            rating: tailor.rating || 0,
+            reviewCount: tailor.reviewCount || 0,
+            coordinates: tailor.coordinates,
+          });
+        })
+        .catch(() => setViewedUser(null));
+    } else {
+      setViewedUser(null);
+    }
+  }, [urlId, loggedInUserId]);
+
+  const validateFile = (file) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return "Only JPEG, PNG, and WebP images are allowed.";
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      return "Image exceeds 8 MB size limit.";
+    }
+    if (file.size === 0) {
+      return "File is empty.";
+    }
+    return null;
+  };
 
   const handlePortfolioUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    const error = validateFile(file);
+    if (error) {
+      toast.error(error);
+      event.target.value = "";
+      return;
+    }
+
     setUploading(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
       const uploaded = await api.post("/upload", formData);
-      const updatedImages = [...portfolioImages, uploaded.url];
+      const asset = {
+        url: uploaded.url,
+        publicId: uploaded.publicId,
+        format: uploaded.format,
+        width: uploaded.width,
+        height: uploaded.height,
+        bytes: uploaded.bytes,
+      };
+      const updatedImages = [...portfolioImages, asset];
       await api.put("/profile", { portfolioImages: updatedImages });
       setPortfolioImages(updatedImages);
       toast.success("Portfolio image added");
@@ -40,10 +109,42 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
     }
   };
 
+  const handleDeletePortfolioImage = async (publicId, index) => {
+    if (!publicId) return;
+    if (!window.confirm("Remove this portfolio image?")) return;
+
+    setDeleting((prev) => new Set(prev).add(index));
+    try {
+      await api.delete("/upload", { data: { publicId } });
+      setPortfolioImages((current) => current.filter((_, i) => i !== index));
+      toast.success("Portfolio image removed");
+    } catch (error) {
+      toast.error(error.message || "Unable to remove portfolio image");
+    } finally {
+      setDeleting((prev) => { const next = new Set(prev); next.delete(index); return next; });
+    }
+  };
+
   const handleLogout = () => {
     localStorage.clear();
     sessionStorage.clear();
     navigate("/auth", { replace: true });
+  };
+
+  const handleRequestStitch = () => {
+    setRequestModalOpen(true);
+  };
+
+  const designerForModal = {
+    id: displayUser.id,
+    name: displayUser.name,
+    image: toImageUrl(displayUser.profileImage),
+    title: (displayUser.specialization || displayUser.capabilities || []).join(" · ") || "Custom tailoring",
+    bio: displayUser.bio || "",
+    tags: [...(displayUser.specialization || []), ...(displayUser.serviceTypes || [])],
+    portfolioImages: normalizeImageArray(displayUser.portfolioImages).map((img) => toImageUrl(img)),
+    location: displayUser.location || "",
+    rating: displayUser.rating || 0,
   };
 
   return (
@@ -69,15 +170,15 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
               color: "#fff", fontSize: "24px", fontWeight: "800",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
-              {user.name.charAt(0)}
+              {displayUser.name.charAt(0)}
             </div>
           </div>
 
           <div className="profile-details" style={{ marginTop: 12 }}>
             <div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: "800", color: AURA_TEXT_DARK }}>{user.name}</h1>
+              <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: "800", color: AURA_TEXT_DARK }}>{displayUser.name}</h1>
               <p className="profile-bio" style={{ margin: 0, fontSize: "14px", color: AURA_TEXT_MUTED, lineHeight: 1.5 }}>
-                {user.bio || "Add a short introduction to your tailoring work."}
+                {displayUser.bio || "Add a short introduction to your tailoring work."}
               </p>
             </div>
 
@@ -87,19 +188,19 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
                 padding: "6px 12px", borderRadius: 10, background: "#fff",
                 border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
               }}>
-                📍 {user.location}
+                📍 {displayUser.location}
               </div>
               <div className="meta-pill" style={{
                 display: "inline-flex", alignItems: "center", gap: 6,
                 padding: "6px 12px", borderRadius: 10, background: "#fff",
                 border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
               }}>
-                <span className="rating">⭐ {user.rating || 0}</span> ({user.reviewCount || 0})
+                <span className="rating">⭐ {displayUser.rating || 0}</span> ({displayUser.reviewCount || 0})
               </div>
             </div>
 
             <div className="specialty-tags" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-              {(user.specialization || user.capabilities || []).map((tag) => (
+              {(displayUser.specialization || displayUser.capabilities || []).map((tag) => (
                 <div key={tag} className="specialty-tag" style={{
                   display: "inline-block", padding: "4px 10px", borderRadius: 999,
                   background: "#f3e8ff", color: AURA_PRIMARY, fontSize: "11px", fontWeight: "600",
@@ -110,20 +211,32 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
             </div>
 
             <div className="profile-actions" style={{ display: "flex", gap: 10, marginTop: 16 }}>
-              <button className="edit-profile-btn" onClick={() => navigate('/edit-profile')} style={{
-                padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
-                background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
-                cursor: "pointer", boxSizing: "border-box",
-              }}>
-                Edit Profile
-              </button>
-              <button className="secondary-button" onClick={() => navigate('/my-orders')} style={{
-                padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_BORDER}`,
-                background: "#fff", color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "700",
-                cursor: "pointer", boxSizing: "border-box",
-              }}>
-                My Orders
-              </button>
+              {isOwnProfile ? (
+                <>
+                  <button className="edit-profile-btn" onClick={() => navigate('/edit-profile')} style={{
+                    padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
+                    background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
+                    cursor: "pointer", boxSizing: "border-box",
+                  }}>
+                    Edit Profile
+                  </button>
+                  <button className="secondary-button" onClick={() => navigate('/my-orders')} style={{
+                    padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_BORDER}`,
+                    background: "#fff", color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "700",
+                    cursor: "pointer", boxSizing: "border-box",
+                  }}>
+                    My Orders
+                  </button>
+                </>
+              ) : (
+                <button className="secondary-button" onClick={handleRequestStitch} style={{
+                  padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
+                  background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
+                  cursor: "pointer", boxSizing: "border-box",
+                }}>
+                  Request Custom Stitch
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -133,8 +246,8 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
             flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
             border: `1px solid ${AURA_BORDER}`, textAlign: "center",
           }}>
-            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>84</strong>
-            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Total Posts</span>
+            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>{portfolioImages.length}</strong>
+            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Portfolio Items</span>
           </div>
           <div className="stat-card" style={{
             flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
@@ -165,33 +278,63 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
                 <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>add</span>
                 {uploading ? "Uploading…" : "Upload New Design"}
               </button>
-              <input ref={uploadInput} type="file" accept="image/*" onChange={handlePortfolioUpload} hidden />
+              <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePortfolioUpload} hidden />
             </div>
 
-            {portfolioImages.map((image, index) => (
-              <div key={image} className="design-card" style={{
-                position: "relative", aspectRatio: "4 / 5", borderRadius: 16, overflow: "hidden", background: "#f5f2fa",
-              }}>
-                <img src={image} alt={`Portfolio item ${index + 1}`} style={{
-                  width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
-                  display: "block",
-                }} />
-                <div className="design-overlay" style={{
-                  position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)",
-                  display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 12,
+            {portfolioImages.map((image, index) => {
+              const imageUrl = toImageUrl(image);
+              const publicId = getPublicId(image);
+              const canDelete = isOwnProfile && isCloudinaryAsset(image);
+              return (
+                <div key={imageUrl || index} className="design-card" style={{
+                  position: "relative", aspectRatio: "4 / 5", borderRadius: 16, overflow: "hidden", background: "#f5f2fa",
                 }}>
-                  <div className="overlay-top" style={{
-                    background: "rgba(255,255,255,0.85)", color: AURA_TEXT_DARK,
-                    padding: "6px 12px", borderRadius: 8, fontSize: "12px", fontWeight: "700",
+                  <img src={imageUrl} alt={`Portfolio item ${index + 1}`} style={{
+                    width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
+                    display: "block",
+                  }} />
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePortfolioImage(publicId, index)}
+                      disabled={deleting.has(index)}
+                      aria-label={`Remove portfolio item ${index + 1}`}
+                      style={{
+                        position: "absolute", top: 8, right: 8,
+                        width: 28, height: 28, borderRadius: "50%", border: "none",
+                        background: "rgba(255,255,255,0.8)", color: AURA_TEXT_DARK,
+                        cursor: deleting.has(index) ? "not-allowed" : "pointer",
+                        fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center",
+                        boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                  <div className="design-overlay" style={{
+                    position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)",
+                    display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 12,
                   }}>
-                    Portfolio item {index + 1}
+                    <div className="overlay-top" style={{
+                      background: "rgba(255,255,255,0.85)", color: AURA_TEXT_DARK,
+                      padding: "6px 12px", borderRadius: 8, fontSize: "12px", fontWeight: "700",
+                    }}>
+                      Portfolio item {index + 1}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>
+
+      {requestModalOpen && !isOwnProfile && (
+        <DesignerPortfolioModal
+          designer={designerForModal}
+          onClose={() => setRequestModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

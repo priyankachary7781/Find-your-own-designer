@@ -21,7 +21,8 @@ const userSchema = new mongoose.Schema(
       required: true,
       default: "CUSTOMER",
     },
-    profileImage: { type: String, trim: true, default: "" },
+    isActive: { type: Boolean, default: true },
+    profileImage: { type: mongoose.Schema.Types.Mixed, default: "" },
   },
   { timestamps: true }
 );

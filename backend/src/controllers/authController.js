@@ -1,19 +1,39 @@
-// TODO: Replace with database persistence (Mongoose User / TailorProfile models)
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const jwtSecret = require("../config/jwtSecret");
-const store = require("../mock/store");
-
-const { users, tailorProfiles, generateId, hashPassword, comparePassword, publicUser, nowIso } = store;
+const User = require("../models/User");
+const TailorProfile = require("../models/TailorProfile");
 
 const passwordRounds = 12;
 
 function createToken(user) {
   return jwt.sign(
-    { role: user.role },
+    {
+      role: user.role,
+      email: user.email,
+    },
     jwtSecret,
-    { subject: user.id, expiresIn: process.env.JWT_EXPIRES_IN || "7d" }
+    {
+      subject: user._id.toString(),
+      expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+      issuer: "find-your-own-designer",
+    }
   );
+}
+
+function publicUser(user) {
+  return {
+    id: user._id.toString(),
+    _id: user._id.toString(),
+    name: user.name,
+    email: user.email,
+    phone: user.phone || "",
+    location: user.location || "",
+    bio: user.bio || "",
+    role: user.role,
+    isActive: user.isActive,
+    profileImage: user.profileImage || "",
+  };
 }
 
 async function register(req, res, next) {
@@ -27,56 +47,43 @@ async function register(req, res, next) {
       return res.status(400).json({ message: "Password must be between 8 and 72 characters" });
     }
     if (!["CUSTOMER", "TAILOR"].includes(role)) {
-      return res.status(400).json({ message: "Role must be CUSTOMER or TAILOR" });
+      return res.status(409).json({ message: "Role must be CUSTOMER or TAILOR" });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = users.find((u) => u.email === normalizedEmail);
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return res.status(409).json({ message: "An account with this email already exists" });
     }
 
-    const userId = generateId();
-    const user = {
-      id: userId,
-      _id: userId,
+    const user = new User({
       name: name.trim(),
       email: normalizedEmail,
-      passwordHash: hashPassword(password),
+      passwordHash: bcrypt.hashSync(password, passwordRounds),
       phone,
       role,
+      isActive: true,
       profileImage: "",
-      createdAt: nowIso(),
-    };
-    users.push(user);
+    });
+    await user.save();
 
-    try {
-      if (role === "TAILOR") {
-        const profileId = generateId();
-        tailorProfiles.push({
-          id: profileId,
-          _id: profileId,
-          user: userId,
-          businessName: "",
-          bio: "",
-          specialization: [],
-          serviceTypes: [],
-          location: "",
-          startingPrice: 0,
-          priceRange: {},
-          portfolioImages: [],
-          rating: 0,
-          reviewCount: 0,
-          verificationStatus: "PENDING",
-          blockedDates: [],
-          maxDailyOrders: 4,
-          createdAt: nowIso(),
-        });
-      }
-    } catch (error) {
-      const index = users.findIndex((u) => u.id === userId);
-      if (index !== -1) users.splice(index, 1);
-      throw error;
+    if (role === "TAILOR") {
+      await TailorProfile.create({
+        user: user._id,
+        businessName: "",
+        bio: "",
+        specialization: [],
+        serviceTypes: [],
+        location: "",
+        startingPrice: 0,
+        priceRange: {},
+        portfolioImages: [],
+        rating: 0,
+        reviewCount: 0,
+        verificationStatus: "PENDING",
+        blockedDates: [],
+        maxDailyOrders: 4,
+      });
     }
 
     return res.status(201).json({ user: publicUser(user), token: createToken(user) });
@@ -99,12 +106,16 @@ async function login(req, res, next) {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = users.find((u) => u.email === normalizedEmail);
+    const user = await User.findOne({ email: normalizedEmail }).select("+passwordHash");
     if (!user) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    const passwordValid = await comparePassword(password, user.passwordHash);
+    if (!user.isActive) {
+      return res.status(401).json({ message: "Account is disabled. Contact support." });
+    }
+
+    const passwordValid = await bcrypt.compare(password, user.passwordHash);
     if (!passwordValid) {
       return res.status(401).json({ message: "Invalid email or password" });
     }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import DesignerPortfolioModal from "../../customer/pages/DesignerPortfolioModal";
 
 const AURA_PRIMARY = "#5A2D82";
 const AURA_BG = "#EDE9F0";
@@ -102,6 +103,8 @@ export default function Home() {
     posts.reduce((acc, post) => ({ ...acc, [post.id]: 0 }), {})
   );
   const [likedPosts, setLikedPosts] = useState({});
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
+  const [selectedDesigner, setSelectedDesigner] = useState(null);
 
   const filteredPosts =
     selectedCategory === "All"
@@ -140,7 +143,18 @@ export default function Home() {
   };
 
   const handleRequestStitch = (post) => {
-    navigate("/requests");
+    setSelectedDesigner({
+      id: String(post.id),
+      name: post.tailor,
+      image: post.avatar,
+      title: post.category + " designer",
+      bio: post.caption,
+      tags: post.tags,
+      portfolioImages: post.images,
+      location: post.location,
+      rating: 0,
+    });
+    setRequestModalOpen(true);
   };
 
   return (
@@ -410,6 +424,13 @@ export default function Home() {
           })}
         </div>
       </div>
+
+      {requestModalOpen && selectedDesigner && (
+        <DesignerPortfolioModal
+          designer={selectedDesigner}
+          onClose={() => setRequestModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

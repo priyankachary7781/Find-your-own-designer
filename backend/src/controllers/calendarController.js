@@ -1,15 +1,20 @@
-// TODO: Replace with database persistence (Mongoose TailorProfile / OrderRequest models)
-const store = require("../mock/store");
+const mongoose = require("mongoose");
+const TailorProfile = require("../models/TailorProfile");
+const OrderRequest = require("../models/OrderRequest");
 const { addWorkingDays } = require("../services/smartCalendarService");
-
-const { tailorProfiles, orders } = store;
 
 const activeStatuses = ["PENDING", "ACCEPTED", "IN_PROGRESS", "TRIAL_DONE", "READY_FOR_DELIVERY"];
 
 async function getCalendarSlots(req, res, next) {
   try {
     const tailorId = req.params.tailorId;
-    const profile = tailorProfiles.find((p) => p.user === tailorId || p.id === tailorId || p._id === tailorId);
+
+    const profile = await TailorProfile.findOne({
+      $or: [
+        ...(mongoose.Types.ObjectId.isValid(tailorId) ? [{ _id: tailorId }] : []),
+        { user: tailorId },
+      ],
+    });
     if (!profile) return res.status(404).json({ message: "Tailor calendar not found" });
 
     const start = req.query.from ? new Date(req.query.from) : new Date();
@@ -22,13 +27,12 @@ async function getCalendarSlots(req, res, next) {
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + dayCount + 1);
 
-    const relevantOrders = orders.filter(
-      (o) =>
-        o.tailor === tailorId &&
-        activeStatuses.includes(o.status) &&
-        new Date(o.targetDeliveryDate) >= start &&
-        new Date(o.targetDeliveryDate) < end
-    );
+    const relevantOrders = await OrderRequest.find({
+      tailor: tailorId,
+      status: { $in: activeStatuses },
+      targetDeliveryDate: { $gte: start, $lt: end },
+    });
+
     const workload = new Map();
     for (const order of relevantOrders) {
       const dateKey = new Date(order.targetDeliveryDate).toISOString().slice(0, 10);

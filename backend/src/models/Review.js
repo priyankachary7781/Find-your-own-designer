@@ -20,7 +20,7 @@ const reviewSchema = new mongoose.Schema(
     },
     rating: { type: Number, required: true, min: 1, max: 5 },
     comment: { type: String, trim: true, maxlength: 2000, default: "" },
-    finishedImages: [{ type: String, trim: true }],
+    finishedImages: [{ type: mongoose.Schema.Types.Mixed, default: "" }],
   },
   { timestamps: true }
 );

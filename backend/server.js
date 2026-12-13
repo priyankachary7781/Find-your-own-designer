@@ -1,22 +1,45 @@
 require("dotenv").config();
 
-const connectDatabase = require("./src/config/db");
+const { connectDatabase, disconnectDatabase } = require("./src/config/db");
 const app = require("./src/app");
 
 const port = Number(process.env.PORT) || 5000;
 
-// Connect to the database in a non-blocking, wrapped try/catch so that
-// missing or invalid DB credentials (DATABASE_URL / MONGODB_URI) never
-// prevent the HTTP server from starting.
-(async function startServer() {
+let server;
+
+async function startServer() {
   try {
     await connectDatabase();
   } catch (error) {
-    console.error("Database connection failed; starting without a database:", error.message);
+    console.error("[server] Cannot start without a valid database connection:", error.message);
+    process.exit(1);
   }
 
-  app.listen(port, () => {
-    console.log(`Backend listening on port ${port}`);
-    console.log(`API base URL: http://localhost:${port}/api`);
+  server = app.listen(port, () => {
+    console.log(`[server] Backend listening on port ${port}`);
+    console.log(`[server] API base URL: http://localhost:${port}/api`);
   });
-})();
+
+  const shutdown = async (signal) => {
+    console.log(`[server] Received ${signal}, shutting down gracefully...`);
+    try {
+      await new Promise((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      });
+      await disconnectDatabase();
+      console.log("[server] Graceful shutdown complete");
+      process.exit(0);
+    } catch (error) {
+      console.error("[server] Error during shutdown:", error.message);
+      process.exit(1);
+    }
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}
+
+startServer().catch((error) => {
+  console.error("[server] Failed to start:", error.message);
+  process.exit(1);
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api from "../../services/api";
+import { toImageUrl, normalizeImageArray } from "../../utils/imageAsset";
 
 const AURA_PRIMARY = "#5A2D82";
 const AURA_BG = "#EDE9F0";
@@ -9,10 +10,14 @@ const AURA_TEXT_DARK = "#3B165F";
 const AURA_TEXT_MUTED = "#6b6b8a";
 const AURA_BORDER = "#e3d8f2";
 
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 export default function DesignerPortfolioModal({ designer, onClose }) {
   const [details, setDetails] = useState(designer);
-  const [requestForm, setRequestForm] = useState({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "" });
+  const [requestForm, setRequestForm] = useState({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "", budget: "", measurements: "" });
   const [referenceFile, setReferenceFile] = useState(null);
+  const [referencePreview, setReferencePreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -33,16 +38,41 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
           name: tailor.businessName || tailor.user?.name || designer.name,
           title: tailor.serviceTypes?.join(" · ") || tailor.specialization?.join(" · ") || designer.title,
           bio: tailor.bio || "",
-          image: tailor.user?.profileImage || designer.image,
+          image: toImageUrl(tailor.user?.profileImage),
           rating: tailor.rating || 0,
           tags: [...(tailor.specialization || []), ...(tailor.serviceTypes || [])],
-          portfolioImages: tailor.portfolioImages || [],
+          portfolioImages: normalizeImageArray(tailor.portfolioImages).map((img) => toImageUrl(img)),
           reviews: reviews || [],
         });
       })
       .catch((error) => toast.error(error.message || "Unable to load tailor profile"));
     return () => { active = false; };
   }, [designer]);
+
+  const validateFile = (file) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return "Only JPEG, PNG, and WebP images are allowed.";
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      return "Image exceeds 8 MB size limit.";
+    }
+    if (file.size === 0) {
+      return "File is empty.";
+    }
+    return null;
+  };
+
+  const handleReferenceFileChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const error = validateFile(file);
+    if (error) {
+      toast.error(error);
+      return;
+    }
+    setReferenceFile(file);
+    setReferencePreview(URL.createObjectURL(file));
+  };
 
   const submitRequest = async (event) => {
     event.preventDefault();
@@ -53,12 +83,20 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
         const formData = new FormData();
         formData.append("file", referenceFile);
         const uploaded = await api.post("/upload", formData);
-        referenceImages = [uploaded.url];
+        referenceImages = [{
+          url: uploaded.url,
+          publicId: uploaded.publicId,
+          format: uploaded.format,
+          width: uploaded.width,
+          height: uploaded.height,
+          bytes: uploaded.bytes,
+        }];
       }
       await api.post("/orders", { ...requestForm, tailorId: designer.id, referenceImages });
       toast.success("Order request sent");
-      setRequestForm({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "" });
+      setRequestForm({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "", budget: "", measurements: "" });
       setReferenceFile(null);
+      setReferencePreview(null);
     } catch (error) {
       toast.error(error.message || "Unable to send order request");
     } finally {
@@ -228,6 +266,36 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
                 }}
               />
             </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Budget (₹)</label>
+              <input
+                type="number"
+                min="0"
+                placeholder="e.g. 15000"
+                value={requestForm.budget}
+                onChange={(event) => setRequestForm({ ...requestForm, budget: event.target.value })}
+                style={{
+                  width: "100%", padding: "10px 14px", height: 44,
+                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
+                  boxSizing: "border-box", outline: "none",
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Measurements</label>
+              <textarea
+                placeholder="Chest, waist, hips, shoulder, sleeve length, inseam..."
+                value={requestForm.measurements}
+                onChange={(event) => setRequestForm({ ...requestForm, measurements: event.target.value })}
+                style={{
+                  width: "100%", padding: "10px 14px", minHeight: 80,
+                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
+                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
+                  boxSizing: "border-box", outline: "none", resize: "vertical",
+                }}
+              />
+            </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Target completion date</label>
@@ -250,12 +318,18 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Reference image</label>
-              <input type="file" accept="image/*" onChange={(event) => setReferenceFile(event.target.files?.[0] || null)} style={{
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleReferenceFileChange} style={{
                 width: "100%", padding: "10px 14px", height: 44,
                 borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
                 background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
                 boxSizing: "border-box", outline: "none",
               }} />
+              {referencePreview && (
+                <img src={referencePreview} alt="Reference preview" style={{
+                  width: "100%", height: 120, objectFit: "cover", borderRadius: 12,
+                  marginTop: 8, border: `1px solid ${AURA_BORDER}`,
+                }} />
+              )}
             </div>
             <button type="submit" disabled={submitting} style={{
               width: "100%", padding: "14px", borderRadius: 14, border: "none",

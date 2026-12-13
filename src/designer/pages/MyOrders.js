@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
+import { toImageUrl, normalizeImageArray } from "../../utils/imageAsset";
 import "./MyOrders.css";
 
 const orderSteps = [
@@ -29,11 +30,15 @@ const nextStatusByStatus = {
   READY_FOR_DELIVERY: "COMPLETED",
 };
 
+const MAX_FILE_SIZE = 8 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 export default function MyOrders() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviewDrafts, setReviewDrafts] = useState({});
+  const [previewUrls, setPreviewUrls] = useState({});
   const isTailor = JSON.parse(localStorage.getItem("authUser") || "{}").role === "TAILOR";
 
   useEffect(() => {
@@ -43,6 +48,16 @@ export default function MyOrders() {
       .catch((error) => toast.error(error.message || "Unable to load orders"))
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(previewUrls).forEach((url) => {
+        if (url && url.startsWith("blob:")) {
+          URL.revokeObjectURL(url);
+        }
+      });
+    };
   }, []);
 
   const advanceOrder = async (order) => {
@@ -56,6 +71,36 @@ export default function MyOrders() {
     }
   };
 
+  const validateFile = (file) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return "Only JPEG, PNG, and WebP images are allowed.";
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      return "Image exceeds 8 MB size limit.";
+    }
+    if (file.size === 0) {
+      return "File is empty.";
+    }
+    return null;
+  };
+
+  const handleFileChange = (event, orderId) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const error = validateFile(file);
+    if (error) {
+      toast.error(error);
+      event.target.value = "";
+      return;
+    }
+    const preview = URL.createObjectURL(file);
+    setPreviewUrls((prev) => ({ ...prev, [orderId]: preview }));
+    setReviewDrafts((current) => ({
+      ...current,
+      [orderId]: { ...(current[orderId] || {}), file },
+    }));
+  };
+
   const submitReview = async (event, order) => {
     event.preventDefault();
     const draft = reviewDrafts[order._id] || { rating: 5, comment: "", file: null };
@@ -65,14 +110,33 @@ export default function MyOrders() {
         const formData = new FormData();
         formData.append("file", draft.file);
         const uploaded = await api.post("/upload", formData);
-        finishedImages = [uploaded.url];
+        finishedImages = [{
+          url: uploaded.url,
+          publicId: uploaded.publicId,
+          format: uploaded.format,
+          width: uploaded.width,
+          height: uploaded.height,
+          bytes: uploaded.bytes,
+        }];
+        const preview = previewUrls[order._id];
+        if (preview && preview.startsWith("blob:")) {
+          URL.revokeObjectURL(preview);
+          setPreviewUrls((prev) => { const next = { ...prev }; delete next[order._id]; return next; });
+        }
       }
       await api.post("/reviews", { orderId: order._id, rating: Number(draft.rating), comment: draft.comment, finishedImages });
       setOrders((current) => current.map((item) => item._id === order._id ? { ...item, hasReview: true } : item));
+      setReviewDrafts((current) => { const next = { ...current }; delete next[order._id]; return next; });
       toast.success("Review submitted");
     } catch (error) {
       toast.error(error.message || "Unable to submit review");
     }
+  };
+
+  const getImageUrl = (asset) => {
+    if (typeof asset === "object" && asset && asset.url) return asset.url;
+    if (typeof asset === "string") return asset;
+    return "";
   };
 
   return (
@@ -93,11 +157,12 @@ export default function MyOrders() {
         {orders.map((order) => {
           const otherParty = isTailor ? order.customer : order.tailor;
           const progress = progressByStatus[order.status] ?? 0;
+          const referenceImageUrl = order.referenceImages?.[0] ? getImageUrl(order.referenceImages[0]) : "";
           return (
           <article key={order._id} className="order-card">
             <div className="order-card-row">
               <div className="order-image-wrap">
-                {order.referenceImages?.[0] && <img src={order.referenceImages[0]} alt={order.dressType} />}
+                {referenceImageUrl && <img src={referenceImageUrl} alt={order.dressType} />}
               </div>
               <div className="order-details">
                 <span className="card-chip">{otherParty?.name || (isTailor ? "Customer" : "Tailor")}</span>
@@ -131,12 +196,18 @@ export default function MyOrders() {
                   {[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} stars</option>)}
                 </select></label>
                 <textarea placeholder="Share your experience" value={reviewDrafts[order._id]?.comment || ""} onChange={(event) => setReviewDrafts((current) => ({ ...current, [order._id]: { ...current[order._id], comment: event.target.value } }))} />
-                <label>Finished outfit photo <input type="file" accept="image/*" onChange={(event) => setReviewDrafts((current) => ({ ...current, [order._id]: { ...current[order._id], file: event.target.files?.[0] || null } }))} /></label>
+                <label>Finished outfit photo <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => handleFileChange(event, order._id)} /></label>
+                {previewUrls[order._id] && (
+                  <img src={previewUrls[order._id]} alt="Selected photo preview" style={{
+                    width: "100%", maxHeight: 200, objectFit: "cover", borderRadius: 12,
+                    marginTop: 8, border: `1px solid ${"#e3d8f2"}`,
+                  }} />
+                )}
                 <button type="submit">Submit review</button>
               </form>
             )}
           </article>
-        );})}
+          );})}
       </div>
     </div>
   );

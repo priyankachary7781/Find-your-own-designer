@@ -1,7 +1,8 @@
-// TODO: Replace with database persistence (Mongoose OrderRequest / Review models)
-const store = require("../mock/store");
-
-const { orders, reviews, generateId, users, nowIso } = store;
+const mongoose = require("mongoose");
+const OrderRequest = require("../models/OrderRequest");
+const Review = require("../models/Review");
+const User = require("../models/User");
+const { toImageUrl, normalizeImageArray } = require("../utils/imageAsset");
 
 async function createReview(req, res, next) {
   try {
@@ -18,37 +19,48 @@ async function createReview(req, res, next) {
       return res.status(400).json({ message: "Provide no more than 8 finished outfit photos" });
     }
 
-    const order = orders.find(
-      (o) => o.id === orderId && o.customer === req.user.id && o.status === "COMPLETED"
-    );
+    if (!mongoose.Types.ObjectId.isValid(orderId)) {
+      return res.status(404).json({ message: "Completed order not found for this customer" });
+    }
+
+    const order = await OrderRequest.findOne({
+      _id: orderId,
+      customer: req.user.id,
+      status: "COMPLETED",
+    });
     if (!order) {
       return res.status(404).json({ message: "Completed order not found for this customer" });
     }
 
-    const alreadyReviewed = reviews.some((r) => r.order === orderId);
+    const alreadyReviewed = await Review.findOne({ order: orderId });
     if (alreadyReviewed) {
       return res.status(409).json({ message: "This order has already been reviewed" });
     }
 
-    const review = {
-      id: generateId(),
-      _id: generateId(),
+    const review = new Review({
       customer: req.user.id,
       tailor: order.tailor,
       order: orderId,
       rating: stars,
       comment,
-      finishedImages,
-      createdAt: nowIso(),
-    };
-    reviews.push(review);
+      finishedImages: normalizeImageArray(finishedImages),
+    });
+    await review.save();
 
-    const customer = users.find((u) => u.id === req.user.id);
+    const customer = await User.findById(req.user.id).select("name profileImage");
+
     const reviewWithCustomer = {
-      ...review,
+      id: review._id.toString(),
+      _id: review._id.toString(),
       customer: customer
-        ? { id: customer.id, _id: customer._id, name: customer.name, profileImage: customer.profileImage || "" }
+        ? { id: customer._id.toString(), _id: customer._id.toString(), name: customer.name, profileImage: toImageUrl(customer.profileImage) }
         : { id: req.user.id, _id: req.user.id, name: "Customer", profileImage: "" },
+      tailor: order.tailor.toString(),
+      order: orderId,
+      rating: stars,
+      comment,
+      finishedImages: normalizeImageArray(review.finishedImages),
+      createdAt: review.createdAt,
     };
 
     return res.status(201).json({ review: reviewWithCustomer });
