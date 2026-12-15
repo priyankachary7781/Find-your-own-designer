@@ -7,6 +7,7 @@ const tailorRoutes = require("./routes/tailorRoutes");
 const calendarRoutes = require("./routes/calendarRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
+const messagingRoutes = require("./routes/messagingRoutes");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
@@ -33,6 +34,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/conversations", messagingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

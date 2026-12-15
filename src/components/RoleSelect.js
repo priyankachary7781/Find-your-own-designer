@@ -57,7 +57,7 @@ const container = {
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
-  background: "linear-gradient(135deg,#E8D9F3,#CBBF9A)"
+  background: "linear-gradient(135deg,#EDE1FA,#D9C6F5)"
 };
 
 const wrap = {
@@ -87,7 +87,7 @@ const header = {
 const appName = {
   fontSize: "20px",
   fontWeight: "700",
-  color: "#3B165F"
+  color: "#3B1E52"
 };
 
 const logoStyle = {
@@ -120,11 +120,11 @@ const roleTitle = {
   margin: 0,
   fontSize: "16px",
   fontWeight: "600",
-  color: "#3B165F"
+  color: "#3B1E52"
 };
 
 const roleText = {
   margin: 0,
   fontSize: "12px",
-  color: "#5A2D82"
+  color: "#663AA3"
 };

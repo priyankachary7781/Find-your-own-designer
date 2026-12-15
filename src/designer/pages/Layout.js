@@ -2,27 +2,30 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
-import "./Layout.css";
+import { toImageUrl } from "../../utils/imageAsset";
 import { DashboardLayout } from "../../components/common";
-
-import homeIcon from "../../assets/home.jpeg";
-import messageIcon from "../../assets/message.png";
-import wishlistIcon from "../../assets/wishlist.jpeg";
-import calendarIcon from "../../assets/calendar.jpeg";
+import homeIcon from "../../assets/home.png";
+import wishlistIcon from "../../assets/wishlist.png";
+import messagesIcon from "../../assets/messages.png";
+import ordersIcon from "../../assets/orders.png";
 import profileIcon from "../../assets/profile.png";
+import calendarIcon from "../../assets/calendar.jpeg";
 
 const navItems = [
-  { name: "Home", path: "/home", icon: homeIcon },
-  { name: "Wishlist", path: "/wishlist", icon: wishlistIcon },
-  { name: "Smart Calendar", path: "/smart-calendar", icon: calendarIcon },
-  { name: "Messages", path: "/messages", icon: messageIcon },
-  { name: "Profile", path: "/profile", icon: profileIcon },
+  { name: "Home", path: "/home", icon: homeIcon, label: "Home" },
+  { name: "Wishlist", path: "/wishlist", icon: wishlistIcon, label: "Wishlist" },
+  { name: "Smart Calendar", path: "/smart-calendar", icon: calendarIcon, label: "Calendar" },
+  { name: "Messages", path: "/messages", icon: messagesIcon, label: "Messages" },
+  { name: "Profile", path: "/profile", icon: profileIcon, label: "Profile" },
+  { name: "My Orders", path: "/my-orders", icon: ordersIcon, label: "My Orders" },
+  { name: "Requests", path: "/requests", icon: messagesIcon, label: "Requests" },
 ];
 
 export default function Layout() {
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [orders, setOrders] = useState([]);
+  const [user, setUser] = useState(null);
+
   const notifications = orders
     .filter((order) => order.status === "PENDING" && order.direction === "incoming")
     .map((order) => ({
@@ -32,9 +35,9 @@ export default function Layout() {
       location: order.customer?.location || "",
       design: order.dressType,
       date: order.targetDeliveryDate,
-      sizeRequirements: [],
+      sizeRequirements: order.measurements ? [{ label: "Measurements", value: order.measurements }] : [],
       extraRequests: [order.description, order.fabricDetails].filter(Boolean),
-      referenceImage: order.referenceImages?.[0],
+      referenceImage: toImageUrl(order.referenceImages?.[0]),
     }));
 
   const sentRequests = orders
@@ -46,14 +49,12 @@ export default function Layout() {
       location: order.tailor?.location || "",
       design: order.dressType,
       date: order.targetDeliveryDate,
-      sizeRequirements: [],
+      sizeRequirements: order.measurements ? [{ label: "Measurements", value: order.measurements }] : [],
       extraRequests: [order.description, order.fabricDetails].filter(Boolean),
-      referenceImage: order.referenceImages?.[0],
+      referenceImage: toImageUrl(order.referenceImages?.[0]),
     }));
 
   const acceptedJobs = orders.filter((order) => !["PENDING", "REJECTED", "COMPLETED"].includes(order.status));
-  const sidebarWidth = sidebarOpen ? 220 : 60;
-  const headerHeight = 72;
 
   const loadOrders = async () => {
     try {
@@ -64,7 +65,19 @@ export default function Layout() {
     }
   };
 
-  useEffect(() => { loadOrders(); }, []);
+  const loadUser = async () => {
+    try {
+      const result = await api.get("/profile/me");
+      setUser(result.user);
+    } catch (error) {
+      // User not authenticated
+    }
+  };
+
+  useEffect(() => {
+    loadOrders();
+    loadUser();
+  }, []);
 
   const acceptRequest = async (id, quote, deliveryDate) => {
     try {
@@ -92,11 +105,10 @@ export default function Layout() {
 
   return (
     <DashboardLayout
-      items={navItems.map((item) => ({ ...item, exact: item.path === "/home" }))}
-      isOpen={sidebarOpen}
-      onToggle={() => setSidebarOpen((prev) => !prev)}
-      activityMap={{ Messages: notifications.length, Profile: acceptedJobs.length }}
+      items={navItems}
       outletContext={{
+        user,
+        activityMap: { Messages: notifications.length, Profile: acceptedJobs.length },
         requests: notifications,
         sentRequests,
         acceptRequest,

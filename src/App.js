@@ -1,6 +1,8 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import api from "./services/api";
+import PrivateRoute from "./components/PrivateRoute";
+import { SESSION_EXPIRED_EVENT, SESSION_EXPIRED_REASON, getAuthState, getStoredToken, homeForRole } from "./auth/authSession";
 
 // Pages
 import Home from "./designer/pages/Home";
@@ -15,13 +17,43 @@ import Login from "./components/Login";
 import DesignerProfile from "./designer/pages/DesignerProfile";
 import Wishlist from "./designer/pages/Wishlist";
 import SmartCalendar from "./designer/pages/SmartCalendar";
+import CustomerSmartCalendar from "./customer/pages/SmartCalendar";
 import Messages from "./designer/pages/Messages";
 import Profile from "./designer/pages/Profile";
 import EditProfile from "./designer/pages/EditProfile";
 import MyOrders from "./designer/pages/MyOrders";
 import Requests from "./designer/pages/Requests";
+import Settings from "./components/Settings";
 import Layout from "./designer/pages/Layout";
 import { ToastContainer } from "react-toastify";
+
+function SessionExpiredRedirect() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const handler = (event) => {
+      if (location.pathname !== "/login") {
+        navigate("/login", {
+          replace: true,
+          state: { from: event.detail?.from || undefined, reason: SESSION_EXPIRED_REASON },
+        });
+      }
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handler);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handler);
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
+function UnknownRouteRedirect() {
+  const auth = getAuthState();
+  if (auth.isAuthenticated) {
+    return <Navigate to={homeForRole(auth.role)} replace />;
+  }
+  return <Navigate to="/" replace />;
+}
 
 function App() {
   const [user, setUser] = useState({
@@ -32,7 +64,7 @@ function App() {
 
   useEffect(() => {
     const loadProfile = () => {
-      if (!localStorage.getItem("authToken")) {
+      if (!getStoredToken()) {
         setUser({ name: "", location: "", capabilities: [] });
         return;
       }
@@ -61,6 +93,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <SessionExpiredRedirect />
       <div className="app-root">
         <ToastContainer position="top-right" autoClose={2500} hideProgressBar={false} newestOnTop closeOnClick pauseOnHover draggable pauseOnFocusLoss />
         <Routes>
@@ -70,33 +103,45 @@ function App() {
           {/* Public Route for Explore */}
           <Route path="/explore" element={<Explore />} />
 
+          {/* Public designer profile */}
+          <Route path="/designer/:id" element={<DesignerProfile />} />
+
           {/* Persistent App Layout */}
-          <Route element={<Layout />}>
-            <Route path="/home" element={<Home />} />
-            <Route path="/wishlist" element={<Wishlist />} />
-            <Route path="/smart-calendar" element={<SmartCalendar />} />
-            <Route path="/messages" element={<Messages />} />
-            <Route path="/profile" element={<Profile user={user} />} />
-            <Route path="/profile/:id" element={<Profile user={user} />} />
-            <Route path="/my-orders" element={<MyOrders />} />
-            <Route path="/requests" element={<Requests />} />
-            <Route path="/edit-profile" element={<EditProfile user={user} setUser={setUser} />} />
-            <Route path="/designer/:id" element={<DesignerProfile />} />
+          <Route element={<PrivateRoute allowedRoles={["TAILOR"]} />}>
+            <Route element={<Layout />}>
+              <Route path="/home" element={<Home />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/smart-calendar" element={<SmartCalendar />} />
+              <Route path="/messages" element={<Messages />} />
+              <Route path="/profile" element={<Profile user={user} />} />
+              <Route path="/profile/:id" element={<Profile user={user} />} />
+              <Route path="/my-orders" element={<MyOrders />} />
+              <Route path="/requests" element={<Requests />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/edit-profile" element={<EditProfile user={user} setUser={setUser} />} />
+            </Route>
           </Route>
 
-          <Route path="/customer" element={<CustomerLayout />}>
-            <Route index element={<CustomerHome />} />
-            <Route path="home" element={<CustomerHome />} />
-            <Route path="wishlist" element={<Wishlist />} />
-            <Route path="orders" element={<MyOrders />} />
-            <Route path="messages" element={<Messages />} />
-            <Route path="profile" element={<CustomerProfile />} />
+          <Route element={<PrivateRoute allowedRoles={["CUSTOMER"]} />}>
+            <Route path="/customer" element={<CustomerLayout />}>
+              <Route index element={<CustomerHome />} />
+              <Route path="home" element={<CustomerHome />} />
+              <Route path="wishlist" element={<Wishlist />} />
+              <Route path="orders" element={<MyOrders />} />
+              <Route path="messages" element={<Messages />} />
+              <Route path="profile" element={<CustomerProfile />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="smart-calendar" element={<CustomerSmartCalendar />} />
+            </Route>
           </Route>
 
           {/* Auth Flow */}
           <Route path="/auth" element={<RoleSelect />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Login />} />
+
+          {/* Unknown paths never render a blank screen */}
+          <Route path="*" element={<UnknownRouteRedirect />} />
         </Routes>
       </div>
     </BrowserRouter>

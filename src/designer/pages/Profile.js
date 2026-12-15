@@ -2,15 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
+import { logout } from "../../auth/authSession";
 import { toImageUrl, getPublicId, isCloudinaryAsset, normalizeImageArray } from "../../utils/imageAsset";
 import DesignerPortfolioModal from "../../customer/pages/DesignerPortfolioModal";
-
-const AURA_PRIMARY = "#5A2D82";
-const AURA_BG = "#EDE9F0";
-const AURA_CARD = "#fff";
-const AURA_TEXT_DARK = "#3B165F";
-const AURA_TEXT_MUTED = "#6b6b8a";
-const AURA_BORDER = "#e3d8f2";
+import "./Profile.css";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -28,9 +23,13 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
 
   const [portfolioImages, setPortfolioImages] = useState(() => normalizeImageArray(displayUser.portfolioImages));
   const [uploading, setUploading] = useState(false);
-  const [deleting, setDeleting] = useState(new Set());
+  const [deleting, setDeleting] = useState(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [pendingUpload, setPendingUpload] = useState(null);
 
   useEffect(() => {
     setPortfolioImages(() => normalizeImageArray(displayUser.portfolioImages));
@@ -73,21 +72,32 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
     return null;
   };
 
-  const handlePortfolioUpload = async (event) => {
+  const handleFileSelect = (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
     const error = validateFile(file);
     if (error) {
       toast.error(error);
       event.target.value = "";
       return;
     }
+    setPendingUpload({ file, previewUrl: URL.createObjectURL(file) });
+    event.target.value = "";
+  };
 
+  const cancelPendingUpload = () => {
+    if (pendingUpload?.previewUrl) {
+      URL.revokeObjectURL(pendingUpload.previewUrl);
+    }
+    setPendingUpload(null);
+  };
+
+  const handlePortfolioUpload = async () => {
+    if (!pendingUpload) return;
     setUploading(true);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", pendingUpload.file);
       const uploaded = await api.post("/upload", formData);
       const asset = {
         url: uploaded.url,
@@ -100,39 +110,55 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
       const updatedImages = [...portfolioImages, asset];
       await api.put("/profile", { portfolioImages: updatedImages });
       setPortfolioImages(updatedImages);
+      cancelPendingUpload();
       toast.success("Portfolio image added");
     } catch (error) {
       toast.error(error.message || "Unable to upload portfolio image");
     } finally {
       setUploading(false);
-      event.target.value = "";
     }
   };
 
-  const handleDeletePortfolioImage = async (publicId, index) => {
-    if (!publicId) return;
-    if (!window.confirm("Remove this portfolio image?")) return;
+  const openDeleteConfirm = (publicId, imageUrl) => {
+    setDeleteTarget({ publicId, imageUrl });
+    setDeleteConfirmOpen(true);
+  };
 
-    setDeleting((prev) => new Set(prev).add(index));
+  const closeDeleteConfirm = () => {
+    setDeleteConfirmOpen(false);
+    setDeleteTarget(null);
+  };
+
+  const handleDeletePortfolioImage = async () => {
+    if (!deleteTarget) return;
+    const { publicId, imageUrl } = deleteTarget;
+    setDeleting(imageUrl);
     try {
-      await api.delete("/upload", { data: { publicId } });
-      setPortfolioImages((current) => current.filter((_, i) => i !== index));
+      await api.delete("/upload", { body: JSON.stringify({ publicId }) });
+      const updatedImages = portfolioImages.filter((img) => toImageUrl(img) !== imageUrl);
+      await api.put("/profile", { portfolioImages: updatedImages });
+      setPortfolioImages(updatedImages);
       toast.success("Portfolio image removed");
     } catch (error) {
       toast.error(error.message || "Unable to remove portfolio image");
     } finally {
-      setDeleting((prev) => { const next = new Set(prev); next.delete(index); return next; });
+      setDeleting(null);
+      closeDeleteConfirm();
     }
   };
 
   const handleLogout = () => {
-    localStorage.clear();
-    sessionStorage.clear();
-    navigate("/auth", { replace: true });
+    logout();
+    navigate("/login", { replace: true });
   };
 
   const handleRequestStitch = () => {
     setRequestModalOpen(true);
+  };
+
+  const openPreview = (imageUrl) => {
+    setPreviewImage(imageUrl);
+    setPreviewOpen(true);
   };
 
   const designerForModal = {
@@ -148,186 +174,203 @@ export default function Profile({ user = { name: "Tanvi Mehra", location: "Mumba
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: AURA_BG, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
-      <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
-          <div></div>
-          <button className="logout-button" type="button" onClick={handleLogout} style={{
-            display: "flex", alignItems: "center", gap: 8,
-            padding: "10px 16px", height: 44, borderRadius: 12,
-            border: `1px solid ${AURA_BORDER}`, background: "#fff",
-            color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "600",
-            cursor: "pointer", boxSizing: "border-box", marginLeft: "auto",
-          }}>
+    <div className="designer-profile">
+      <div className="profile-page-header">
+        <div className="profile-page-header-left">
+          <h1 className="profile-page-title">{isOwnProfile ? "My Portfolio" : `${displayUser.name}'s Portfolio`}</h1>
+        </div>
+        {isOwnProfile && (
+          <button type="button" className="profile-logout-btn" onClick={handleLogout}>
             Logout
           </button>
-        </div>
+        )}
+      </div>
 
-        <div className="profile-header" style={{ marginBottom: 24 }}>
-          <div className="profile-picture-card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div className="profile-picture" style={{
-              width: 60, height: 60, borderRadius: "50%", background: AURA_PRIMARY,
-              color: "#fff", fontSize: "24px", fontWeight: "800",
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              {displayUser.name.charAt(0)}
-            </div>
+      <section className="profile-header-section">
+        <div className="profile-header-content">
+          <div className="profile-photo-wrapper">
+            {toImageUrl(displayUser.profileImage) ? (
+              <img src={toImageUrl(displayUser.profileImage)} alt={displayUser.name} className="profile-photo" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+            ) : (
+              <div className="profile-photo profile-photo--placeholder">{displayUser.name.charAt(0)}</div>
+            )}
           </div>
 
-          <div className="profile-details" style={{ marginTop: 12 }}>
-            <div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "24px", fontWeight: "800", color: AURA_TEXT_DARK }}>{displayUser.name}</h1>
-              <p className="profile-bio" style={{ margin: 0, fontSize: "14px", color: AURA_TEXT_MUTED, lineHeight: 1.5 }}>
-                {displayUser.bio || "Add a short introduction to your tailoring work."}
-              </p>
-            </div>
-
-            <div className="profile-meta" style={{ display: "flex", gap: 14, marginTop: 12 }}>
-              <div className="meta-pill" style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "6px 12px", borderRadius: 10, background: "#fff",
-                border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
-              }}>
-                📍 {displayUser.location}
+          <div className="profile-info">
+            <h1 className="profile-name">{displayUser.name}</h1>
+            {(displayUser.specialization || displayUser.capabilities || []).length > 0 && (
+              <div className="profile-specialization">
+                {(displayUser.specialization || displayUser.capabilities || []).map((tag) => (
+                  <span key={tag} className="specialty-tag">{tag}</span>
+                ))}
               </div>
-              <div className="meta-pill" style={{
-                display: "inline-flex", alignItems: "center", gap: 6,
-                padding: "6px 12px", borderRadius: 10, background: "#fff",
-                border: `1px solid ${AURA_BORDER}`, fontSize: "13px", color: AURA_TEXT_DARK,
-              }}>
-                <span className="rating">⭐ {displayUser.rating || 0}</span> ({displayUser.reviewCount || 0})
-              </div>
+            )}
+            <div className="profile-meta">
+              {displayUser.location && (
+                <span className="meta-item">
+                  <span className="meta-label">Location</span>
+                  <span className="meta-value">{displayUser.location}</span>
+                </span>
+              )}
+              {displayUser.rating && (
+                <span className="meta-item">
+                  <span className="meta-label">Rating</span>
+                  <span className="meta-value">&#9733; {displayUser.rating}</span>
+                </span>
+              )}
+              {displayUser.reviewCount && (
+                <span className="meta-item">
+                  <span className="meta-label">Reviews</span>
+                  <span className="meta-value">({displayUser.reviewCount})</span>
+                </span>
+              )}
             </div>
-
-            <div className="specialty-tags" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-              {(displayUser.specialization || displayUser.capabilities || []).map((tag) => (
-                <div key={tag} className="specialty-tag" style={{
-                  display: "inline-block", padding: "4px 10px", borderRadius: 999,
-                  background: "#f3e8ff", color: AURA_PRIMARY, fontSize: "11px", fontWeight: "600",
-                }}>
-                  {tag}
-                </div>
-              ))}
-            </div>
-
-            <div className="profile-actions" style={{ display: "flex", gap: 10, marginTop: 16 }}>
+            {displayUser.bio && (
+              <p className="profile-bio">{displayUser.bio}</p>
+            )}
+            <div className="profile-actions">
               {isOwnProfile ? (
                 <>
-                  <button className="edit-profile-btn" onClick={() => navigate('/edit-profile')} style={{
-                    padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
-                    background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
-                    cursor: "pointer", boxSizing: "border-box",
-                  }}>
+                  <button type="button" className="profile-btn profile-btn--primary" onClick={() => navigate("/edit-profile")}>
                     Edit Profile
                   </button>
-                  <button className="secondary-button" onClick={() => navigate('/my-orders')} style={{
-                    padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_BORDER}`,
-                    background: "#fff", color: AURA_TEXT_DARK, fontSize: "14px", fontWeight: "700",
-                    cursor: "pointer", boxSizing: "border-box",
-                  }}>
+                  <button type="button" className="profile-btn profile-btn--secondary" onClick={() => navigate("/my-orders")}>
                     My Orders
                   </button>
                 </>
               ) : (
-                <button className="secondary-button" onClick={handleRequestStitch} style={{
-                  padding: "8px 16px", borderRadius: 8, border: `1px solid ${AURA_PRIMARY}`,
-                  background: AURA_PRIMARY, color: "#fff", fontSize: "14px", fontWeight: "700",
-                  cursor: "pointer", boxSizing: "border-box",
-                }}>
+                <button type="button" className="profile-btn profile-btn--primary" onClick={handleRequestStitch}>
                   Request Custom Stitch
                 </button>
               )}
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="stats-row" style={{ display: "flex", gap: 12, marginBottom: 24 }}>
-          <div className="stat-card" style={{
-            flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
-            border: `1px solid ${AURA_BORDER}`, textAlign: "center",
-          }}>
-            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>{portfolioImages.length}</strong>
-            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Portfolio Items</span>
-          </div>
-          <div className="stat-card" style={{
-            flex: 1, padding: "16px", borderRadius: 16, background: "#fff",
-            border: `1px solid ${AURA_BORDER}`, textAlign: "center",
-          }}>
-            <strong style={{ fontSize: "20px", color: AURA_TEXT_DARK }}>210</strong>
-            <span style={{ display: "block", fontSize: "12px", color: AURA_TEXT_MUTED, marginTop: 4 }}>Orders Accepted</span>
-          </div>
+      <section className="profile-stats">
+        <div className="stat-card">
+          <span className="stat-value">{portfolioImages.length}</span>
+          <span className="stat-label">Portfolio Items</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-value">0</span>
+          <span className="stat-label">Orders Accepted</span>
+        </div>
+      </section>
+
+      <section className="portfolio-section">
+        <div className="portfolio-header">
+          <h2 className="portfolio-title">Portfolio</h2>
+          {isOwnProfile && (
+            <button type="button" className="portfolio-upload-btn" onClick={() => uploadInput.current?.click()} disabled={uploading || pendingUpload !== null}>
+              {uploading ? "Uploading…" : "+ Upload Design"}
+            </button>
+          )}
         </div>
 
-        <section className="designs-section">
-          <div className="designs-header" style={{ marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: AURA_TEXT_DARK }}>Designs</h2>
+        <div className="portfolio-grid">
+          {isOwnProfile && pendingUpload && (
+            <div className="portfolio-item portfolio-item--pending">
+              <img src={pendingUpload.previewUrl} alt="Pending upload" className="portfolio-image" />
+              <div className="portfolio-item-overlay">
+                <div className="portfolio-item-actions">
+                  <button type="button" className="portfolio-action-btn portfolio-action-btn--confirm" onClick={handlePortfolioUpload} disabled={uploading}>
+                    Upload
+                  </button>
+                  <button type="button" className="portfolio-action-btn portfolio-action-btn--cancel" onClick={cancelPendingUpload}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="portfolio-item portfolio-item--upload">
+            <label className="portfolio-upload-label" onClick={() => uploadInput.current?.click()}>
+              <div className="portfolio-upload-content">
+                <span className="portfolio-upload-icon">+</span>
+                <span className="portfolio-upload-text">Add New Design</span>
+              </div>
+              <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileSelect} style={{ display: "none" }} disabled={uploading || pendingUpload !== null} />
+            </label>
           </div>
 
-          <div className="designs-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12 }}>
-            <div className="upload-card" style={{
-              gridColumn: "1 / -1", borderRadius: 16, background: "#fff",
-              border: `2px dashed ${AURA_BORDER}`, padding: "20px",
-              textAlign: "center", cursor: "pointer", transition: "all 0.2s",
-            }}>
-              <button className="upload-button" type="button" onClick={() => uploadInput.current?.click()} disabled={uploading} style={{
-                display: "flex", alignItems: "center", gap: 8,
-                background: "none", border: "none", color: AURA_PRIMARY,
-                fontSize: "14px", fontWeight: "700", cursor: uploading ? "not-allowed" : "pointer",
-                padding: 0,
-              }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>add</span>
-                {uploading ? "Uploading…" : "Upload New Design"}
-              </button>
-              <input ref={uploadInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePortfolioUpload} hidden />
-            </div>
-
-            {portfolioImages.map((image, index) => {
-              const imageUrl = toImageUrl(image);
-              const publicId = getPublicId(image);
-              const canDelete = isOwnProfile && isCloudinaryAsset(image);
-              return (
-                <div key={imageUrl || index} className="design-card" style={{
-                  position: "relative", aspectRatio: "4 / 5", borderRadius: 16, overflow: "hidden", background: "#f5f2fa",
-                }}>
-                  <img src={imageUrl} alt={`Portfolio item ${index + 1}`} style={{
-                    width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
-                    display: "block",
-                  }} />
-                  {canDelete && (
+          {portfolioImages.map((image, index) => {
+            const imageUrl = toImageUrl(image);
+            const publicId = getPublicId(image);
+            const canDelete = isOwnProfile && isCloudinaryAsset(image);
+            return (
+              <div key={imageUrl || index} className="portfolio-item" onClick={() => openPreview(imageUrl)}>
+                <img src={imageUrl} alt={`Portfolio item ${index + 1}`} className="portfolio-image" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                <div className="portfolio-item-overlay">
+                  <div className="portfolio-item-actions">
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="portfolio-action-btn portfolio-action-btn--delete"
+                        onClick={(e) => { e.stopPropagation(); openDeleteConfirm(publicId, imageUrl); }}
+                        disabled={deleting === imageUrl}
+                        aria-label={`Remove portfolio item ${index + 1}`}
+                      >
+                        &#215;
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleDeletePortfolioImage(publicId, index)}
-                      disabled={deleting.has(index)}
-                      aria-label={`Remove portfolio item ${index + 1}`}
-                      style={{
-                        position: "absolute", top: 8, right: 8,
-                        width: 28, height: 28, borderRadius: "50%", border: "none",
-                        background: "rgba(255,255,255,0.8)", color: AURA_TEXT_DARK,
-                        cursor: deleting.has(index) ? "not-allowed" : "pointer",
-                        fontSize: "18px", display: "flex", alignItems: "center", justifyContent: "center",
-                        boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
-                      }}
+                      className="portfolio-action-btn portfolio-action-btn--preview"
+                      onClick={(e) => { e.stopPropagation(); openPreview(imageUrl); }}
+                      aria-label={`View portfolio item ${index + 1}`}
                     >
-                      ×
+                      &#8593;
                     </button>
-                  )}
-                  <div className="design-overlay" style={{
-                    position: "absolute", inset: 0, background: "rgba(0,0,0,0.35)",
-                    display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 12,
-                  }}>
-                    <div className="overlay-top" style={{
-                      background: "rgba(255,255,255,0.85)", color: AURA_TEXT_DARK,
-                      padding: "6px 12px", borderRadius: 8, fontSize: "12px", fontWeight: "700",
-                    }}>
-                      Portfolio item {index + 1}
-                    </div>
                   </div>
                 </div>
-              );
-            })}
+                <div className="portfolio-item-caption">Portfolio item {index + 1}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        {portfolioImages.length === 0 && !pendingUpload && (
+          <div className="portfolio-empty">
+            <p>No portfolio items yet.</p>
+            {isOwnProfile && (
+              <button type="button" className="portfolio-empty-btn" onClick={() => uploadInput.current?.click()}>
+                Add your first design
+              </button>
+            )}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
+
+      {previewOpen && previewImage && (
+        <div className="preview-modal-backdrop" onClick={() => setPreviewOpen(false)}>
+          <div className="preview-modal" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="preview-modal-close" onClick={() => setPreviewOpen(false)}>
+              &#215;
+            </button>
+            <img src={previewImage} alt="Preview" className="preview-modal-image" />
+          </div>
+        </div>
+      )}
+
+      {deleteConfirmOpen && deleteTarget && (
+        <div className="confirm-modal-backdrop" onClick={closeDeleteConfirm}>
+          <div className="confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 className="confirm-modal-title">Delete Portfolio Image?</h3>
+            <p className="confirm-modal-description">This will permanently remove the image from your portfolio.</p>
+            <div className="confirm-modal-actions">
+              <button type="button" className="confirm-btn confirm-btn--cancel" onClick={closeDeleteConfirm}>
+                Cancel
+              </button>
+              <button type="button" className="confirm-btn confirm-btn--delete" onClick={handleDeletePortfolioImage} disabled={deleting === deleteTarget.imageUrl}>
+                {deleting === deleteTarget.imageUrl ? "Removing…" : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {requestModalOpen && !isOwnProfile && (
         <DesignerPortfolioModal

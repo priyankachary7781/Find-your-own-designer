@@ -68,9 +68,18 @@ async function listOrders(req, res, next) {
       .sort({ createdAt: -1 });
 
     const requestingUserId = req.user.id;
+
+    // hasReview is not stored on the order; derive it from the Review
+    // collection in a single query so list responses are always accurate.
+    const orderIds = orderDocuments.map((order) => order._id);
+    const reviewDocs = orderIds.length > 0
+      ? await Review.find({ order: { $in: orderIds } }).select("order").lean()
+      : [];
+    const reviewedOrderIds = new Set(reviewDocs.map((review) => review.order.toString()));
+
     const result = orderDocuments.map((order) => {
       const populated = populateOrder(order, requestingUserId);
-      return { ...populated, direction: populated.direction };
+      return { ...populated, hasReview: reviewedOrderIds.has(order._id.toString()) };
     });
 
     return res.status(200).json({ orders: result });
@@ -125,6 +134,14 @@ async function createOrder(req, res, next) {
       return res.status(400).json({ message: "Trial date cannot be after the target completion date" });
     }
 
+    let normalizedBudget = null;
+    if (budget !== undefined && budget !== null && budget !== "") {
+      normalizedBudget = Number(budget);
+      if (!Number.isFinite(normalizedBudget) || normalizedBudget < 0) {
+        return res.status(400).json({ message: "Budget must be a non-negative number" });
+      }
+    }
+
     const tailorProfile = await TailorProfile.findOne({ user: tailor._id });
     const targetKey = targetDate.toISOString().slice(0, 10);
     const targetWeekday = targetDate.getUTCDay();
@@ -156,8 +173,8 @@ async function createOrder(req, res, next) {
       fabricDetails,
       fabricProvided: Boolean(fabricProvided),
       referenceImages,
-      budget: budget || null,
-      measurements: measurements || null,
+      budget: normalizedBudget,
+      measurements: typeof measurements === "string" ? measurements.trim() : "",
       targetDeliveryDate: targetDate,
       trialDate: trial || null,
       status: "PENDING",

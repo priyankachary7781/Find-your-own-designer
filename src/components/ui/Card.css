@@ -1,0 +1,110 @@
+.card {
+  background: var(--color-surface-primary);
+  border-radius: var(--radius-xl);
+  transition: all var(--transition-normal);
+  overflow: hidden;
+}
+
+.card--elevated {
+  border: 1px solid var(--color-border-light);
+  box-shadow: var(--shadow-soft);
+}
+
+.card--outlined {
+  border: 1px solid var(--color-border-default);
+  box-shadow: none;
+}
+
+.card--filled {
+  border: none;
+  background: var(--color-surface-soft);
+  box-shadow: var(--shadow-inner);
+}
+
+.card--gradient {
+  border: none;
+  background: var(--gradient-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.card--padding-none {
+  padding: 0;
+}
+
+.card--padding-sm {
+  padding: var(--spacing-3);
+}
+
+.card--padding-md {
+  padding: var(--spacing-5);
+}
+
+.card--padding-lg {
+  padding: var(--spacing-6);
+}
+
+.card--padding-xl {
+  padding: var(--spacing-8);
+}
+
+.card--hover:hover {
+  box-shadow: var(--shadow-medium);
+  transform: translateY(-2px);
+}
+
+.card--hover.card--outlined:hover {
+  border-color: var(--color-brand-300);
+}
+
+.card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+  padding-bottom: var(--spacing-4);
+  border-bottom: 1px solid var(--color-border-light);
+  margin-bottom: var(--spacing-4);
+}
+
+.card__body {
+  flex: 1;
+}
+
+.card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-3);
+  padding-top: var(--spacing-4);
+  border-top: 1px solid var(--color-border-light);
+  margin-top: var(--spacing-4);
+}
+
+.card__media {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.card__media img,
+.card__media video {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.card--padding-none > .card__media:first-child {
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.card--padding-none > .card__media:last-child {
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}
+
+.card--padding-none > .card__header:first-child {
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.card--padding-none > .card__footer:last-child {
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+}

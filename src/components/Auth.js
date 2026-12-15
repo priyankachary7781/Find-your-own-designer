@@ -6,7 +6,7 @@ function Auth() {
   return (
     <div style={{
       height: "100vh",
-      background: "linear-gradient(135deg, #F5F7FF, #E6ECFF, #D9D6FF)",
+      background: "linear-gradient(135deg, #F8F5FC, #EDE1FA, #D6BBF6)",
       display: "flex",
       justifyContent: "center",
       alignItems: "center"
@@ -24,7 +24,7 @@ function Auth() {
 
         {/* THIS IS THE IMPORTANT CHANGE */}
         <button
-          style={{ ...btn, background: "#E6ECFF" }}
+          style={{ ...btn, background: "#EDE1FA" }}
           onClick={() => navigate("/signup")}
         >
           Sign Up

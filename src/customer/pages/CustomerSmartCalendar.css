@@ -1,0 +1,489 @@
+.customer-calendar {
+  min-height: 100%;
+  background: var(--color-brand-50);
+  font-family: var(--font-family-sans);
+}
+
+.customer-calendar-header {
+  position: sticky;
+  top: var(--sticky-inset-top, 0);
+  z-index: var(--z-sticky);
+  background: var(--color-surface-primary);
+  border-bottom: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-soft);
+  padding: var(--spacing-4) var(--layout-content-padding) var(--spacing-4);
+}
+
+.customer-calendar-header-content {
+  max-width: var(--layout-max-content-width);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+}
+
+.customer-calendar-header-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.customer-calendar-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.customer-calendar-nav-btn:hover {
+  background: var(--color-brand-50);
+  color: var(--color-brand-600);
+}
+
+.customer-calendar-title {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-header-actions {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.customer-calendar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 var(--spacing-5);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.customer-calendar-btn--primary {
+  color: var(--color-text-on-brand);
+  background: var(--gradient-brand);
+  box-shadow: var(--shadow-soft);
+}
+
+.customer-calendar-btn--primary:hover {
+  box-shadow: var(--shadow-default);
+  transform: translateY(-1px);
+}
+
+.customer-calendar-btn--outline {
+  color: var(--color-brand-700);
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-soft);
+}
+
+.customer-calendar-btn--outline:hover {
+  background: var(--color-surface-soft);
+  border-color: var(--color-border-strong);
+}
+
+.customer-calendar-container {
+  max-width: var(--layout-max-content-width);
+  margin: 0 auto;
+  padding: 0 var(--layout-content-padding) var(--spacing-10);
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.customer-calendar-settings {
+  flex: 0 0 320px;
+}
+
+.customer-calendar-settings-card {
+  position: sticky;
+  top: calc(var(--layout-header-height) + var(--spacing-4));
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
+  padding: var(--spacing-6);
+  box-shadow: var(--shadow-soft);
+}
+
+.customer-calendar-settings-title {
+  margin: 0 0 var(--spacing-5);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-settings-group {
+  margin-bottom: var(--spacing-6);
+}
+
+.customer-calendar-settings-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+  margin-bottom: var(--spacing-2);
+}
+
+.customer-calendar-settings-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--spacing-4);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  box-sizing: border-box;
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.customer-calendar-settings-input:focus {
+  border-color: var(--color-brand-500);
+  box-shadow: var(--shadow-focus);
+}
+
+.customer-calendar-dress-types {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.customer-calendar-dress-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+
+.customer-calendar-dress-type-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-dress-type-input {
+  width: 60px;
+  height: 36px;
+  padding: 0 var(--spacing-3);
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  outline: none;
+}
+
+.customer-calendar-dress-type-unit {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.customer-calendar-settings-save {
+  width: 100%;
+  height: 48px;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-on-brand);
+  background: var(--gradient-brand);
+  border: none;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: all var(--transition-fast);
+}
+
+.customer-calendar-settings-save:hover:not(:disabled) {
+  box-shadow: var(--shadow-default);
+  transform: translateY(-1px);
+}
+
+.customer-calendar-settings-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.customer-calendar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.customer-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0;
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+
+.customer-calendar-weekday {
+  padding: var(--spacing-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+  background: var(--color-surface-soft);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.customer-calendar-day {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  font-size: var(--font-size-base);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: 1px solid transparent;
+  position: relative;
+}
+
+.customer-calendar-day:hover:not(.customer-calendar-day--empty) {
+  background: var(--color-brand-50);
+  border-color: var(--color-brand-200);
+}
+
+.customer-calendar-day--empty {
+  cursor: default;
+  background: var(--color-surface-primary);
+}
+
+.customer-calendar-day--today {
+  background: var(--color-brand-100);
+  color: var(--color-brand-700);
+  font-weight: var(--font-weight-bold);
+  border-color: var(--color-brand-300);
+}
+
+.customer-calendar-day--selected {
+  background: var(--color-brand-500);
+  color: #fff;
+  font-weight: var(--font-weight-bold);
+  border-color: var(--color-brand-500);
+  box-shadow: var(--shadow-soft);
+}
+
+.customer-calendar-day--has-appointment .customer-calendar-day-dot {
+  position: absolute;
+  bottom: var(--spacing-2);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-status-error);
+  border: 2px solid var(--color-surface-primary);
+}
+
+.customer-calendar-day-number {
+  z-index: 2;
+}
+
+.customer-calendar-day-detail {
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+}
+
+.customer-calendar-day-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-6);
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-surface-soft);
+}
+
+.customer-calendar-day-detail-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-day-detail-status {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-status-success);
+}
+
+.customer-calendar-day-detail-status--today {
+  color: var(--color-status-success);
+}
+
+.customer-calendar-appointments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-6);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.customer-calendar-appointment-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-4);
+  background: var(--color-surface-soft);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+}
+
+.customer-calendar-appointment-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer-calendar-appointment-title {
+  margin: 0 0 var(--spacing-1);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-appointment-time {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.customer-calendar-appointment-status {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-brand-600);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-wide);
+}
+
+.customer-calendar-appointment-view {
+  padding: var(--spacing-1) var(--spacing-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-brand-600);
+  background: var(--color-brand-50);
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.customer-calendar-appointment-view:hover {
+  background: var(--color-brand-100);
+  color: var(--color-brand-700);
+}
+
+.customer-calendar-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-10);
+  text-align: center;
+  color: var(--color-text-secondary);
+  flex: 1;
+}
+
+.customer-calendar-empty-icon {
+  font-size: 48px;
+  margin-bottom: var(--spacing-4);
+  opacity: 0.5;
+}
+
+.customer-calendar-empty-title {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.customer-calendar-empty-subtitle {
+  margin: 0 0 var(--spacing-6);
+  font-size: var(--font-size-sm);
+  max-width: 280px;
+}
+
+@media (max-width: 1024px) {
+  .customer-calendar-container {
+    flex-direction: column;
+    gap: var(--spacing-6);
+  }
+
+  .customer-calendar-settings {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+
+  .customer-calendar-settings-card {
+    position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .customer-calendar-header {
+    padding: var(--spacing-3) var(--spacing-3) var(--spacing-3);
+  }
+
+  .customer-calendar-header-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--spacing-3);
+  }
+
+  .customer-calendar-header-controls {
+    justify-content: center;
+  }
+
+  .customer-calendar-header-actions {
+    justify-content: center;
+  }
+
+  .customer-calendar-container {
+    padding: 0 var(--spacing-3) var(--spacing-8);
+  }
+
+  .customer-calendar-settings-card {
+    padding: var(--spacing-4);
+  }
+}

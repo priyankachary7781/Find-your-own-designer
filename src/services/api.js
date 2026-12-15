@@ -1,8 +1,19 @@
+import { getStoredToken, handleSessionExpired } from "../auth/authSession";
+
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "http://localhost:5000/api";
+
+const PUBLIC_API_PREFIXES = ["/auth/login", "/auth/register", "/tailors"];
+
+function isPublicApiPath(path) {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return PUBLIC_API_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`) || normalized.startsWith(`${prefix}?`)
+  );
+}
 
 async function request(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  const token = window.localStorage.getItem("authToken") || window.localStorage.getItem("token");
+  const token = getStoredToken();
 
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
@@ -32,6 +43,9 @@ async function request(path, options = {}) {
     : await response.text();
 
   if (!response.ok) {
+    if (response.status === 401 && token && !isPublicApiPath(path)) {
+      handleSessionExpired(`${window.location.pathname}${window.location.search || ""}`);
+    }
     const error = new Error(payload?.message || `Request failed with status ${response.status}`);
     error.status = response.status;
     error.payload = payload;
@@ -58,7 +72,19 @@ const api = {
     method: "PATCH",
     body: body instanceof FormData ? body : JSON.stringify(body),
   }),
-  delete: (path, options = {}) => request(path, { ...options, method: "DELETE" }),
+  delete: (path, options = {}) => {
+    const { data, ...rest } = options;
+    return request(path, {
+      ...rest,
+      method: "DELETE",
+      body:
+        rest.body !== undefined
+          ? rest.body
+          : data !== undefined
+            ? JSON.stringify(data)
+            : undefined,
+    });
+  },
 };
 
 export { API_BASE_URL, request };

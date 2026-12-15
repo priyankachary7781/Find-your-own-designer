@@ -1,11 +1,15 @@
 require("dotenv").config();
 
+const http = require("http");
 const { connectDatabase, disconnectDatabase } = require("./src/config/db");
 const app = require("./src/app");
+const { initSocket } = require("./src/socket");
 
 const port = Number(process.env.PORT) || 5000;
 
-let server;
+const server = http.createServer(app);
+const io = initSocket(server);
+app.set("io", io);
 
 async function startServer() {
   try {
@@ -15,7 +19,7 @@ async function startServer() {
     process.exit(1);
   }
 
-  server = app.listen(port, () => {
+  server.listen(port, () => {
     console.log(`[server] Backend listening on port ${port}`);
     console.log(`[server] API base URL: http://localhost:${port}/api`);
   });
@@ -24,7 +28,7 @@ async function startServer() {
     console.log(`[server] Received ${signal}, shutting down gracefully...`);
     try {
       await new Promise((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
+        io.close((err) => (err ? reject(err) : resolve()));
       });
       await disconnectDatabase();
       console.log("[server] Graceful shutdown complete");

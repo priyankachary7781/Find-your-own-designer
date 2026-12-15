@@ -77,21 +77,32 @@ async function updateCurrentProfile(req, res, next) {
 
     const { name, phone, location, bio, profileImage } = req.body;
     const oldProfileImage = user.profileImage;
+
+    // Compare images by Cloudinary publicId / normalized URL, never by raw
+    // value identity: clients may echo back the URL string of the stored
+    // asset object, which must be treated as "unchanged" (no deletion).
+    const oldPublicId = getPublicId(oldProfileImage);
+    const incomingPublicId = getPublicId(profileImage);
+    const oldImageUrl = toImageUrl(oldProfileImage);
+    const incomingImageUrl = toImageUrl(profileImage);
+    const profileImageUnchanged =
+      profileImage !== undefined &&
+      ((oldPublicId && incomingPublicId && oldPublicId === incomingPublicId) ||
+        (!!oldImageUrl && oldImageUrl === incomingImageUrl));
+    const profileImageReplaced = profileImage !== undefined && !profileImageUnchanged;
+
     if (name !== undefined) user.name = name.trim();
     if (phone !== undefined) user.phone = phone;
     if (location !== undefined) user.location = location;
     if (bio !== undefined && user.role !== "TAILOR") user.bio = bio;
-    if (profileImage !== undefined) user.profileImage = profileImage;
+    if (profileImageReplaced) user.profileImage = profileImage;
     await user.save();
 
-    if (profileImage !== undefined && profileImage !== oldProfileImage) {
-      const oldPublicId = getPublicId(oldProfileImage);
-      if (oldPublicId && isConfigured) {
-        try {
-          await deleteImage(oldPublicId);
-        } catch (deleteError) {
-          console.error("[profile] Failed to delete old profile image from Cloudinary:", oldPublicId, deleteError.message);
-        }
+    if (profileImageReplaced && oldPublicId && oldPublicId !== incomingPublicId && isConfigured) {
+      try {
+        await deleteImage(oldPublicId);
+      } catch (deleteError) {
+        console.error("[profile] Failed to delete old profile image from Cloudinary:", oldPublicId, deleteError.message);
       }
     }
 

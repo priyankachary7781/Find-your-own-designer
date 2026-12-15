@@ -1,54 +1,43 @@
-.App {
-  text-align: center;
-}
-
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
-}
-
-.App-header {
-  background-color: #282c34;
+.app-root {
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
+  background: var(--color-brand-50);
 }
 
-.App-link {
-  color: #61dafb;
+.app-root.dark {
+  background: var(--color-surface-primary);
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.Toastify__toast {
+  border-radius: var(--radius-lg) !important;
+  font-family: var(--font-family-sans) !important;
+  box-shadow: var(--shadow-medium) !important;
 }
 
-/* Dark Mode Global Styles */
-.dark-theme {
-  background: #0f0f1e;
-  color: #e8d5ff;
+.Toastify__toast--success {
+  background: var(--color-status-success) !important;
 }
 
-.dark-theme button:not(.edit-profile-btn) {
-  background: #16213e;
-  color: #e8d5ff;
-  border: 1px solid rgba(124, 77, 255, 0.2);
+.Toastify__toast--error {
+  background: var(--color-status-error) !important;
 }
 
-.dark-theme button:not(.edit-profile-btn):hover {
-  background: rgba(124, 77, 255, 0.15);
+.Toastify__toast--info {
+  background: var(--color-brand-600) !important;
+}
+
+.Toastify__toast--warning {
+  background: var(--color-status-warning) !important;
+}
+
+.Toastify__close-button {
+  color: var(--color-text-inverse) !important;
+  opacity: 0.8 !important;
+}
+
+.Toastify__close-button:hover {
+  opacity: 1 !important;
+}
+
+.Toastify__progress-bar {
+  background: var(--color-text-inverse) !important;
 }

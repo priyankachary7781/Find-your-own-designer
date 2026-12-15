@@ -2,23 +2,22 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api from "../../services/api";
 import { toImageUrl, normalizeImageArray } from "../../utils/imageAsset";
-
-const AURA_PRIMARY = "#5A2D82";
-const AURA_BG = "#EDE9F0";
-const AURA_CARD = "#fff";
-const AURA_TEXT_DARK = "#3B165F";
-const AURA_TEXT_MUTED = "#6b6b8a";
-const AURA_BORDER = "#e3d8f2";
+import "./DesignerPortfolioModal.css";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function DesignerPortfolioModal({ designer, onClose }) {
   const [details, setDetails] = useState(designer);
-  const [requestForm, setRequestForm] = useState({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "", budget: "", measurements: "" });
+  const [requestForm, setRequestForm] = useState({
+    dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "",
+    trialDate: "", budget: "", measurements: "",
+  });
   const [referenceFile, setReferenceFile] = useState(null);
   const [referencePreview, setReferencePreview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState("portfolio");
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -40,7 +39,10 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
           bio: tailor.bio || "",
           image: toImageUrl(tailor.user?.profileImage),
           rating: tailor.rating || 0,
+          reviewCount: tailor.reviewCount || 0,
           tags: [...(tailor.specialization || []), ...(tailor.serviceTypes || [])],
+          startingPrice: tailor.startingPrice || 0,
+          location: tailor.location || tailor.user?.location || "",
           portfolioImages: normalizeImageArray(tailor.portfolioImages).map((img) => toImageUrl(img)),
           reviews: reviews || [],
         });
@@ -97,6 +99,7 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
       setRequestForm({ dressType: "", description: "", fabricDetails: "", targetDeliveryDate: "", trialDate: "", budget: "", measurements: "" });
       setReferenceFile(null);
       setReferencePreview(null);
+      setActiveTab("portfolio");
     } catch (error) {
       toast.error(error.message || "Unable to send order request");
     } finally {
@@ -104,244 +107,298 @@ export default function DesignerPortfolioModal({ designer, onClose }) {
     }
   };
 
+  const ratingStars = (rating) => {
+    const full = Math.floor(rating);
+    const hasHalf = rating % 1 >= 0.5;
+    return { full, hasHalf };
+  };
+
+  const portfolioImages = details.portfolioImages || [];
+  const mainImage = portfolioImages[activeImageIndex] || details.image || "";
+
   return (
     <div
-      className="portfolio-modal-backdrop"
-      style={{
-        position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        zIndex: 1000, padding: "16px",
-      }}
+      className="designer-profile-modal"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section
-        className="portfolio-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="portfolio-modal-title"
-        style={{
-          background: AURA_CARD, borderRadius: 24, width: "min(92vw, 520px)",
-          maxHeight: "90vh", overflow: "auto", display: "flex", flexDirection: "column",
-          boxShadow: "0 24px 80px rgba(59,22,95,0.18)",
-          border: `1px solid ${AURA_BORDER}`,
-        }}
-      >
+      <div className="designer-profile-backdrop" onClick={onClose} />
+
+      <section className="designer-profile-panel" role="dialog" aria-modal="true" aria-labelledby="designer-profile-title">
         <button
-          className="portfolio-modal-close"
           type="button"
+          className="designer-profile-close"
           onClick={onClose}
-          aria-label="Close portfolio"
-          autoFocus
-          style={{
-            position: "absolute", top: 16, right: 16,
-            width: 36, height: 36, borderRadius: "50%", border: `1px solid ${AURA_BORDER}`,
-            background: "#fff", cursor: "pointer", fontSize: "22px",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            color: AURA_TEXT_DARK,
-          }}
+          aria-label="Close designer profile"
         >
-          ×
+          ✕
         </button>
-        <div className="portfolio-modal-profile" style={{ padding: "20px 20px 12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 10 }}>
-            {details.image && (
-              <img src={details.image} alt="" className="portfolio-modal-avatar" style={{
-                width: 44, height: 44, borderRadius: "50%", objectFit: "cover",
-                border: `2px solid ${AURA_PRIMARY}`,
-              }} />
-            )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p className="portfolio-modal-eyebrow" style={{ margin: 0, fontSize: "11px", fontWeight: "700", color: AURA_TEXT_MUTED, textTransform: "uppercase", letterSpacing: "0.5px" }}>Designer portfolio</p>
-              <h2 id="portfolio-modal-title" style={{ margin: "2px 0 2px", fontSize: "19px", fontWeight: "800", color: AURA_TEXT_DARK }}>{details.name}</h2>
-              <p className="portfolio-modal-specialty" style={{ margin: 0, fontSize: "13px", color: AURA_TEXT_MUTED }}>{details.title}</p>
+
+        <div className="designer-profile-header">
+          {mainImage && (
+            <div className="designer-profile-hero-image">
+              <img src={mainImage} alt="" className="designer-profile-hero-img" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+              <div className="designer-profile-hero-gradient" />
             </div>
-            <span className="portfolio-modal-rating" aria-label={`Rated ${details.rating} out of 5`} style={{
-              display: "inline-flex", alignItems: "center", gap: 4,
-              fontSize: "14px", fontWeight: "700", color: AURA_PRIMARY,
-            }}>
-              ★ {details.rating}
-            </span>
+          )}
+          <div className="designer-profile-hero-content">
+            <div className="designer-profile-badge-row">
+              <span className="designer-profile-badge">Verified Designer</span>
+              <span className="designer-profile-badge">{details.rating} ★ ({details.reviewCount} reviews)</span>
+            </div>
+            <h1 id="designer-profile-title" className="designer-profile-name">{details.name}</h1>
+            <p className="designer-profile-title">{details.title}</p>
+            <p className="designer-profile-location">📍 {details.location}</p>
+            <div className="designer-profile-price">
+              Starting from <span>₹{details.startingPrice || 4500}</span>
+            </div>
           </div>
-
-          {details.bio && (
-            <p className="portfolio-modal-bio" style={{ margin: "12px 0 0", fontSize: "14px", color: AURA_TEXT_MUTED, lineHeight: 1.5 }}>
-              {details.bio}
-            </p>
-          )}
-
-          {(details.tags || []).length > 0 && (
-            <div className="portfolio-modal-tags" aria-label="Specialties" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-              {(details.tags || []).map((tag) => (
-                <span className="designer-tag" key={tag} style={{
-                  display: "inline-block", padding: "4px 10px", borderRadius: 999,
-                  background: "#f3e8ff", color: AURA_PRIMARY, fontSize: "11px", fontWeight: "600",
-                }}>
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {(details.portfolioImages || []).length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <h3 className="portfolio-modal-section-title" style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: "800", color: AURA_TEXT_DARK }}>Selected work</h3>
-              <div className="portfolio-modal-grid" style={{
-                display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10,
-              }}>
-                {(details.portfolioImages || []).map((imageUrl, index) => (
-                  <div key={imageUrl} style={{
-                    position: "relative", aspectRatio: "4 / 5", borderRadius: 14, overflow: "hidden", background: "#f5f2fa",
-                  }}>
-                    <img
-                      src={imageUrl}
-                      alt={`${details.name} portfolio look ${index + 1}`}
-                      style={{
-                        width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center",
-                        display: "block",
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {(details.reviews || []).length > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <h3 className="portfolio-modal-section-title" style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: "800", color: AURA_TEXT_DARK }}>Reviews</h3>
-              {(details.reviews || []).map((review) => (
-                <p key={review._id} style={{ margin: "0 0 8px", fontSize: "13px", color: AURA_TEXT_MUTED, lineHeight: 1.4 }}>
-                  <span style={{ fontWeight: "700", color: AURA_PRIMARY }}>★ {review.rating}</span>{" · "}
-                  <span style={{ fontWeight: "600", color: AURA_TEXT_DARK }}>{review.customer?.name || "Customer"}</span>: {review.comment}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <form onSubmit={submitRequest} style={{ padding: "0 20px 20px" }}>
-          <h3 className="portfolio-modal-section-title" style={{ margin: "0 0 14px", fontSize: "15px", fontWeight: "800", color: AURA_TEXT_DARK }}>Request custom work</h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Garment type</label>
-              <input
-                required placeholder="e.g. Bridal Lehenga"
-                value={requestForm.dressType}
-                onChange={(event) => setRequestForm({ ...requestForm, dressType: event.target.value })}
-                style={{
-                  width: "100%", padding: "10px 14px", height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Design details</label>
-              <textarea
-                placeholder="Share your design ideas, fabric preferences, silhouette..."
-                value={requestForm.description}
-                onChange={(event) => setRequestForm({ ...requestForm, description: event.target.value })}
-                style={{
-                  width: "100%", padding: "10px 14px", minHeight: 96,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none", resize: "vertical",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Fabric details</label>
-              <input
-                placeholder="e.g. Silk, Chiffon, Cotton"
-                value={requestForm.fabricDetails}
-                onChange={(event) => setRequestForm({ ...requestForm, fabricDetails: event.target.value })}
-                style={{
-                  width: "100%", padding: "10px 14px", height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Budget (₹)</label>
-              <input
-                type="number"
-                min="0"
-                placeholder="e.g. 15000"
-                value={requestForm.budget}
-                onChange={(event) => setRequestForm({ ...requestForm, budget: event.target.value })}
-                style={{
-                  width: "100%", padding: "10px 14px", height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none",
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Measurements</label>
-              <textarea
-                placeholder="Chest, waist, hips, shoulder, sleeve length, inseam..."
-                value={requestForm.measurements}
-                onChange={(event) => setRequestForm({ ...requestForm, measurements: event.target.value })}
-                style={{
-                  width: "100%", padding: "10px 14px", minHeight: 80,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none", resize: "vertical",
-                }}
-              />
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Target completion date</label>
-                <input required type="date" value={requestForm.targetDeliveryDate} onChange={(event) => setRequestForm({ ...requestForm, targetDeliveryDate: event.target.value })} style={{
-                  width: "100%", padding: "10px 14px", height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none",
-                }} />
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Trial date</label>
-                <input type="date" value={requestForm.trialDate} onChange={(event) => setRequestForm({ ...requestForm, trialDate: event.target.value })} style={{
-                  width: "100%", padding: "10px 14px", height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                  boxSizing: "border-box", outline: "none",
-                }} />
-              </div>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: "13px", fontWeight: "600", color: AURA_TEXT_DARK }}>Reference image</label>
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleReferenceFileChange} style={{
-                width: "100%", padding: "10px 14px", height: 44,
-                borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                background: "#fff", fontSize: "14px", color: AURA_TEXT_DARK,
-                boxSizing: "border-box", outline: "none",
-              }} />
-              {referencePreview && (
-                <img src={referencePreview} alt="Reference preview" style={{
-                  width: "100%", height: 120, objectFit: "cover", borderRadius: 12,
-                  marginTop: 8, border: `1px solid ${AURA_BORDER}`,
-                }} />
-              )}
-            </div>
-            <button type="submit" disabled={submitting} style={{
-              width: "100%", padding: "14px", borderRadius: 14, border: "none",
-              background: submitting ? "#b7a8d8" : AURA_PRIMARY,
-              color: "#fff", fontSize: "15px", fontWeight: "700",
-              cursor: submitting ? "not-allowed" : "pointer",
-              boxSizing: "border-box",
-            }}>
-              {submitting ? "Sending…" : "Send request"}
+          <div className="designer-profile-actions">
+            <button
+              type="button"
+              className="designer-profile-btn designer-profile-btn--primary"
+              onClick={() => setActiveTab("portfolio")}
+            >
+              View Portfolio
+            </button>
+            <button
+              type="button"
+              className="designer-profile-btn designer-profile-btn--outline"
+              onClick={() => setActiveTab("request")}
+            >
+              Request Custom Work
             </button>
           </div>
-        </form>
+        </div>
+
+        <div className="designer-profile-tabs">
+          <button
+            type="button"
+            className={`designer-profile-tab ${activeTab === "portfolio" ? "designer-profile-tab--active" : ""}`}
+            onClick={() => setActiveTab("portfolio")}
+          >
+            Portfolio
+          </button>
+          <button
+            type="button"
+            className={`designer-profile-tab ${activeTab === "about" ? "designer-profile-tab--active" : ""}`}
+            onClick={() => setActiveTab("about")}
+          >
+            About
+          </button>
+          <button
+            type="button"
+            className={`designer-profile-tab ${activeTab === "reviews" ? "designer-profile-tab--active" : ""}`}
+            onClick={() => setActiveTab("reviews")}
+          >
+            Reviews ({details.reviewCount || 0})
+          </button>
+          <button
+            type="button"
+            className={`designer-profile-tab ${activeTab === "request" ? "designer-profile-tab--active" : ""}`}
+            onClick={() => setActiveTab("request")}
+          >
+            Request
+          </button>
+        </div>
+
+        <div className="designer-profile-content">
+          {activeTab === "portfolio" && (
+            <div className="designer-profile-portfolio">
+              <div className="designer-profile-main-view">
+                {mainImage && (
+                  <img src={mainImage} alt={`${details.name} portfolio`} className="designer-profile-main-img" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                )}
+                <div className="designer-profile-nav">
+                  <button
+                    type="button"
+                    className="designer-profile-nav-btn designer-profile-nav-btn--prev"
+                    onClick={() => setActiveImageIndex((prev) => (prev - 1 + portfolioImages.length) % portfolioImages.length)}
+                    disabled={portfolioImages.length <= 1}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    className="designer-profile-nav-btn designer-profile-nav-btn--next"
+                    onClick={() => setActiveImageIndex((prev) => (prev + 1) % portfolioImages.length)}
+                    disabled={portfolioImages.length <= 1}
+                  >
+                    ›
+                  </button>
+                </div>
+                <div className="designer-profile-thumbnails">
+                  {portfolioImages.map((img, idx) => (
+                    <button
+                      key={img}
+                      type="button"
+                      className={`designer-profile-thumb ${idx === activeImageIndex ? "designer-profile-thumb--active" : ""}`}
+                      onClick={() => setActiveImageIndex(idx)}
+                    >
+                      <img src={img} alt="" className="designer-profile-thumb-img" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "about" && (
+            <div className="designer-profile-about">
+              <div className="designer-profile-avatar">
+                {details.image ? (
+                  <img
+                    src={details.image}
+                    alt={details.name}
+                    className="designer-profile-avatar-img"
+                    onError={(event) => { event.currentTarget.style.display = "none"; }}
+                  />
+                ) : (
+                  <span className="designer-profile-avatar-img designer-profile-avatar-placeholder" aria-hidden="true">
+                    {(details.name || "?").charAt(0)}
+                  </span>
+                )}
+              </div>
+              <h2 className="designer-profile-section-title">About {details.name}</h2>
+              <p className="designer-profile-bio">
+                {details.bio || "Bespoke tailoring crafted with care and attention to every detail."}
+              </p>
+              {(details.tags || []).length > 0 && (
+                <div className="designer-profile-specialties">
+                  <h3 className="designer-profile-subtitle">Specializations</h3>
+                  <div className="designer-profile-tag-list">
+                    {(details.tags || []).map((tag) => (
+                      <span key={tag} className="designer-profile-tag">#{tag}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "reviews" && (
+            <div className="designer-profile-reviews">
+              <h2 className="designer-profile-section-title">Customer Reviews</h2>
+              {(details.reviews || []).length > 0 ? (
+                <div className="designer-profile-reviews-list">
+                  {(details.reviews || []).map((review) => (
+                    <article key={review._id} className="designer-profile-review-card">
+                      <div className="designer-profile-review-header">
+                        <span className="designer-profile-review-customer">{review.customer?.name || "Customer"}</span>
+                        <span className="designer-profile-review-rating">★ {review.rating}</span>
+                      </div>
+                      <p className="designer-profile-review-text">{review.comment}</p>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="designer-profile-empty">
+                  <p className="designer-profile-empty-text">No reviews yet. Be the first to share your experience.</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "request" && (
+            <form onSubmit={submitRequest} className="designer-profile-request-form">
+              <h2 className="designer-profile-section-title">Request Custom Work</h2>
+              <p className="designer-profile-form-intro">
+                Share your design requirements and we&rsquo;ll get back to you with a quote.
+              </p>
+
+              <div className="designer-profile-form-grid">
+                <div className="designer-profile-form-field">
+                  <label className="designer-profile-form-label">Garment Type</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Bridal Lehenga, Silk Saree"
+                    value={requestForm.dressType}
+                    onChange={(e) => setRequestForm({ ...requestForm, dressType: e.target.value })}
+                    className="designer-profile-form-input"
+                  />
+                </div>
+                <div className="designer-profile-form-field">
+                  <label className="designer-profile-form-label">Budget (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 15000"
+                    value={requestForm.budget}
+                    onChange={(e) => setRequestForm({ ...requestForm, budget: e.target.value })}
+                    className="designer-profile-form-input"
+                  />
+                </div>
+                <div className="designer-profile-form-field">
+                  <label className="designer-profile-form-label">Design Details</label>
+                  <textarea
+                    placeholder="Share your design ideas, fabric preferences, silhouette..."
+                    value={requestForm.description}
+                    onChange={(e) => setRequestForm({ ...requestForm, description: e.target.value })}
+                    className="designer-profile-form-textarea"
+                  />
+                </div>
+                <div className="designer-profile-form-field">
+                  <label className="designer-profile-form-label">Fabric Details</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Silk, Chiffon, Cotton"
+                    value={requestForm.fabricDetails}
+                    onChange={(e) => setRequestForm({ ...requestForm, fabricDetails: e.target.value })}
+                    className="designer-profile-form-input"
+                  />
+                </div>
+                <div className="designer-profile-form-field">
+                  <label className="designer-profile-form-label">Measurements</label>
+                  <textarea
+                    placeholder="Chest, waist, hips, shoulder, sleeve length, inseam..."
+                    value={requestForm.measurements}
+                    onChange={(e) => setRequestForm({ ...requestForm, measurements: e.target.value })}
+                    className="designer-profile-form-textarea"
+                  />
+                </div>
+                <div className="designer-profile-form-field designer-profile-form-field--full">
+                  <label className="designer-profile-form-label">Target Delivery Date</label>
+                  <input
+                    type="date"
+                    value={requestForm.targetDeliveryDate}
+                    onChange={(e) => setRequestForm({ ...requestForm, targetDeliveryDate: e.target.value })}
+                    className="designer-profile-form-input"
+                  />
+                </div>
+                <div className="designer-profile-form-field designer-profile-form-field--full">
+                  <label className="designer-profile-form-label">Trial Date</label>
+                  <input
+                    type="date"
+                    value={requestForm.trialDate}
+                    onChange={(e) => setRequestForm({ ...requestForm, trialDate: e.target.value })}
+                    className="designer-profile-form-input"
+                  />
+                </div>
+                <div className="designer-profile-form-field designer-profile-form-field--full">
+                  <label className="designer-profile-form-label">Reference Image</label>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleReferenceFileChange}
+                    className="designer-profile-form-file"
+                  />
+                  {referencePreview && (
+                    <img src={referencePreview} alt="Reference preview" className="designer-profile-reference-preview" />
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="designer-profile-btn designer-profile-btn--primary designer-profile-btn--full"
+                disabled={submitting}
+              >
+                {submitting ? "Sending&hellip;" : "Send Request"}
+              </button>
+            </form>
+          )}
+        </div>
       </section>
     </div>
   );

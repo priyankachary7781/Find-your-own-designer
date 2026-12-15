@@ -13,7 +13,7 @@ function Splash() {
   return (
     <div style={{
       height: "100vh",
-      background: "linear-gradient(135deg, #F5F7FF, #E6ECFF, #D9D6FF)",
+      background: "linear-gradient(135deg, #F8F5FC, #EDE1FA, #D6BBF6)",
       display: "flex",
       justifyContent: "center",
       alignItems: "center"

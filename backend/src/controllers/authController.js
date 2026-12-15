@@ -38,7 +38,9 @@ function publicUser(user) {
 
 async function register(req, res, next) {
   try {
-    const { name, email, password, phone = "", role = "CUSTOMER" } = req.body;
+    const { name, email, password, phone = "" } = req.body;
+    const requestedRole = String(req.body.role ?? "CUSTOMER").trim().toUpperCase();
+    const role = requestedRole === "DESIGNER" ? "TAILOR" : requestedRole;
 
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({ message: "Name, email, and password are required" });

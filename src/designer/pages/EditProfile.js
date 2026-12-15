@@ -1,53 +1,57 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../../services/api";
 import { toImageUrl } from "../../utils/imageAsset";
-
-const AURA_PRIMARY = "#5A2D82";
-const AURA_TEXT_DARK = "#3B165F";
-const AURA_TEXT_MUTED = "#6b6b8a";
-const AURA_BORDER = "#e3d8f2";
+import "./EditProfile.css";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function EditProfile({ user, setUser }) {
   const navigate = useNavigate();
-  const [name, setName] = useState(user.name);
-  const [location, setLocation] = useState(user.location);
+  const photoInput = useRef(null);
+  const [name, setName] = useState(user.name || "");
+  const [email, setEmail] = useState(user.email || "");
+  const [phone, setPhone] = useState(user.phone || "");
+  const [location, setLocation] = useState(user.location || "");
   const [studioCity, setStudioCity] = useState(user.location || "");
-  const [tags, setTags] = useState(user.capabilities || []);
+  const [tags, setTags] = useState(user.specialization || user.capabilities || []);
   const [bio, setBio] = useState(user.bio || "");
-  const [startingPrice, setStartingPrice] = useState(user.startingPrice || 0);
+  const [yearsExperience, setYearsExperience] = useState(user.yearsExperience || "");
+  const [startingPrice, setStartingPrice] = useState(user.startingPrice || "");
   const [latitude, setLatitude] = useState(user.coordinates?.coordinates?.[1] ?? "");
   const [longitude, setLongitude] = useState(user.coordinates?.coordinates?.[0] ?? "");
-  const [locationCaptured, setLocationCaptured] = useState(false);
+  const [locationCaptured, setLocationCaptured] = useState(Boolean(user.coordinates));
   const [tagInput, setTagInput] = useState("");
   const [savedMessage, setSavedMessage] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const currentProfileImage = toImageUrl(user.profileImage);
 
   useEffect(() => {
     setName(user.name || "");
+    setEmail(user.email || "");
+    setPhone(user.phone || "");
     setLocation(user.location || "");
     setStudioCity(user.location || "");
     setTags(user.specialization || user.capabilities || []);
     setBio(user.bio || "");
-    setStartingPrice(user.startingPrice || 0);
+    setYearsExperience(user.yearsExperience || "");
+    setStartingPrice(user.startingPrice || "");
     setLatitude(user.coordinates?.coordinates?.[1] ?? "");
     setLongitude(user.coordinates?.coordinates?.[0] ?? "");
     setLocationCaptured(Boolean(user.coordinates));
     setPhotoFile(null);
     setPhotoPreview(null);
+    setErrors({});
   }, [user]);
 
   const handleAddTag = (e) => {
-    if (e.key === 'Enter' && tagInput.trim()) {
+    if (e.key === "Enter" && tagInput.trim()) {
       e.preventDefault();
       if (!tags.includes(tagInput.trim())) {
         setTags([...tags, tagInput.trim()]);
@@ -57,7 +61,7 @@ export default function EditProfile({ user, setUser }) {
   };
 
   const handleRemoveTag = (tagToRemove) => {
-    setTags(tags.filter(tag => tag !== tagToRemove));
+    setTags(tags.filter((tag) => tag !== tagToRemove));
   };
 
   const validateFile = (file) => {
@@ -84,6 +88,7 @@ export default function EditProfile({ user, setUser }) {
     }
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
+    setErrors((prev) => ({ ...prev, photo: "" }));
   };
 
   const removePhotoPreview = () => {
@@ -94,15 +99,30 @@ export default function EditProfile({ user, setUser }) {
     setPhotoPreview(null);
   };
 
+  const validateForm = () => {
+    const nextErrors = {};
+    if (!name.trim()) nextErrors.name = "Name is required";
+    if (!location.trim()) nextErrors.location = "Location is required";
+    if (!bio.trim()) nextErrors.bio = "Bio is required";
+    if (!startingPrice.trim()) nextErrors.startingPrice = "Starting price is required";
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const handleSave = async () => {
+    if (!validateForm()) return;
+
     setSaving(true);
     try {
-      let profileImageValue = user.profileImage;
+      // Only upload + send a new profile image when the user picked one.
+      // Sending the loaded image back unchanged risks the backend treating
+      // the URL-string echo as a replacement and deleting the stored asset.
+      let uploadedProfileImage;
       if (photoFile) {
         const formData = new FormData();
         formData.append("file", photoFile);
         const uploaded = await api.post("/upload", formData);
-        profileImageValue = {
+        uploadedProfileImage = {
           url: uploaded.url,
           publicId: uploaded.publicId,
           format: uploaded.format,
@@ -118,12 +138,15 @@ export default function EditProfile({ user, setUser }) {
       const result = await api.put("/profile", {
         name,
         location,
+        email,
+        phone,
         businessName: user.businessName || name,
         bio,
         specialization: tags,
         serviceTypes: user.serviceTypes || [],
         startingPrice: Number(startingPrice),
-        profileImage: profileImageValue,
+        yearsExperience: yearsExperience ? Number(yearsExperience) : undefined,
+        ...(uploadedProfileImage ? { profileImage: uploadedProfileImage } : {}),
         coordinates: latitude !== "" && longitude !== ""
           ? { type: "Point", coordinates: [Number(longitude), Number(latitude)] }
           : undefined,
@@ -136,6 +159,7 @@ export default function EditProfile({ user, setUser }) {
         profileImage: result.user.profileImage,
       });
       setSavedMessage(true);
+      setErrors({});
     } catch (error) {
       toast.error(error.message || "Unable to save profile");
     } finally {
@@ -144,17 +168,21 @@ export default function EditProfile({ user, setUser }) {
   };
 
   const handleCancel = () => {
-    setName(user.name);
-    setLocation(user.location);
-    setStudioCity(user.location);
-    setTags(user.capabilities || []);
+    setName(user.name || "");
+    setEmail(user.email || "");
+    setPhone(user.phone || "");
+    setLocation(user.location || "");
+    setStudioCity(user.location || "");
+    setTags(user.specialization || user.capabilities || []);
     setBio(user.bio || "");
-    setStartingPrice(user.startingPrice || 0);
+    setYearsExperience(user.yearsExperience || "");
+    setStartingPrice(user.startingPrice || "");
     setLatitude(user.coordinates?.coordinates?.[1] ?? "");
     setLongitude(user.coordinates?.coordinates?.[0] ?? "");
     setLocationCaptured(Boolean(user.coordinates));
     setTagInput("");
     removePhotoPreview();
+    setErrors({});
   };
 
   const useCurrentStudioLocation = () => {
@@ -180,223 +208,190 @@ export default function EditProfile({ user, setUser }) {
   }, [savedMessage]);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#EDE9F0", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
-      <div style={{ maxWidth: 540, margin: "0 auto", padding: "24px 16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 20 }}>
-          <button
-            onClick={() => navigate('/profile')}
-            style={{
-              display: "inline-flex", alignItems: "center", gap: 8,
-              border: "none", background: "none", color: '#5d2e87',
-              fontSize: '16px', cursor: 'pointer', padding: 0,
-            }}
-          >
-            ← Back
-          </button>
-        </div>
+    <div className="edit-profile-page">
+      <div className="edit-profile-container">
+        <button type="button" className="edit-profile-back" onClick={() => navigate("/profile")}>
+          ← Back to Profile
+        </button>
 
         {savedMessage && (
-          <div style={{
-            marginBottom: '16px', padding: '12px 16px', borderRadius: '14px',
-            background: '#e8f0ff', color: '#2a2a72', fontWeight: 600, fontSize: '14px',
-          }}>
+          <div className="edit-profile-alert edit-profile-alert--success">
             Changes saved successfully!
           </div>
         )}
 
-        <div className="profile-header" style={{ gridTemplateColumns: '30% 70%' }}>
-          <div className="profile-picture-card" style={{ textAlign: 'center', marginBottom: 16, position: 'relative' }}>
-            {photoPreview ? (
-              <img src={photoPreview} alt="Profile photo" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', margin: '0 auto', display: 'block' }} />
-            ) : currentProfileImage ? (
-              <img src={currentProfileImage} alt="Profile photo" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', margin: '0 auto', display: 'block' }} />
-            ) : (
-              <div className="profile-picture" style={{ width: 56, height: 56, borderRadius: '50%', background: '#5d2e87', color: 'white', fontSize: '24px', fontWeight: '800', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
-                {user.name.charAt(0)}
+        <div className="edit-profile-form">
+          <div className="edit-profile-section">
+            <h2 className="edit-profile-section-title">Profile Photo</h2>
+            <div className="edit-profile-photo-wrapper">
+              <div className="edit-profile-photo">
+                {photoPreview ? (
+                  <img src={photoPreview} alt={user.name || "Profile"} className="edit-profile-photo-img" />
+                ) : currentProfileImage ? (
+                  <img src={currentProfileImage} alt={user.name || "Profile"} className="edit-profile-photo-img" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                ) : (
+                  <div className="edit-profile-photo-placeholder">{user.name ? user.name.charAt(0) : "?"}</div>
+                )}
               </div>
-            )}
-            {photoFile && (
-              <button type="button" onClick={removePhotoPreview} style={{
-                position: 'absolute', top: -6, right: -6,
-                width: 24, height: 24, borderRadius: '50%', border: 'none',
-                background: '#ff4d4d', color: '#fff', cursor: 'pointer', fontSize: '14px',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                ×
+              {photoFile && (
+                <button type="button" className="edit-profile-photo-remove" onClick={removePhotoPreview}>
+                  ×
+                </button>
+              )}
+              <button type="button" className="edit-profile-photo-change" onClick={() => photoInput.current?.click()}>
+                Change Photo
               </button>
-            )}
-            <label style={{
-              display: 'block', marginTop: 8,
-              background: 'rgba(0,0,0,0.7)', color: 'white', padding: '4px 8px',
-              borderRadius: '12px', fontSize: '12px', fontWeight: '600',
-              cursor: 'pointer',
-            }}>
-              Change Photo
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoChange} style={{ display: "none" }} disabled={uploadingPhoto} />
-            </label>
-            {uploadingPhoto && <span style={{ fontSize: '11px', color: '#fff', marginTop: 4, display: 'block' }}>Uploading…</span>}
+              <input
+                ref={(el) => { photoInput.current = el; }}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoChange}
+                className="edit-profile-photo-input"
+                disabled={photoFile !== null}
+              />
+              {errors.photo && (
+                <span className="edit-profile-error">{errors.photo}</span>
+              )}
+            </div>
           </div>
 
-          <div className="profile-details">
-            <div>
-              <p className="profile-bio" style={{ fontSize: '14px', color: '#6b6b8a', marginBottom: 16 }}>
-                Update your profile information and design capabilities.
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>Name</label>
+          <div className="edit-profile-section">
+            <h2 className="edit-profile-section-title">Personal Information</h2>
+            <div className="edit-profile-fields">
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Full Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="config-input"
-                  placeholder="Enter your name"
-                  style={{
-                    width: '100%', boxSizing: 'border-box', padding: '10px 14px', height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none',
-                  }}
+                  className={`edit-profile-input ${errors.name ? "edit-profile-input--error" : ""}`}
+                  placeholder="Enter your full name"
                 />
+                {errors.name && <span className="edit-profile-error">{errors.name}</span>}
               </div>
-
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>Location</label>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`edit-profile-input ${errors.email ? "edit-profile-input--error" : ""}`}
+                  placeholder="Enter your email"
+                />
+                {errors.email && <span className="edit-profile-error">{errors.email}</span>}
+              </div>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Phone Number</label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className={`edit-profile-input ${errors.phone ? "edit-profile-input--error" : ""}`}
+                  placeholder="Enter your phone number"
+                />
+                {errors.phone && <span className="edit-profile-error">{errors.phone}</span>}
+              </div>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Location</label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="config-input"
+                  className={`edit-profile-input ${errors.location ? "edit-profile-input--error" : ""}`}
                   placeholder="Enter your location"
-                  style={{
-                    width: '100%', boxSizing: 'border-box', padding: '10px 14px', height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none',
-                  }}
                 />
+                {errors.location && <span className="edit-profile-error">{errors.location}</span>}
               </div>
+            </div>
+          </div>
 
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>About your work</label>
-                <textarea value={bio} onChange={(event) => setBio(event.target.value)} className="config-input" maxLength={2000} style={{
-                  width: '100%', boxSizing: 'border-box', padding: '10px 14px', minHeight: 96,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none', resize: 'vertical',
-                }} />
+          <div className="edit-profile-section">
+            <h2 className="edit-profile-section-title">Professional Information</h2>
+            <div className="edit-profile-fields">
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Specialization</label>
+                <div className="edit-profile-tags">
+                  <input
+                    type="text"
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={handleAddTag}
+                    className="edit-profile-input"
+                    placeholder="Type a specialization and press Enter"
+                  />
+                  {tags.map((tag) => (
+                    <span key={tag} className="edit-profile-tag">
+                      {tag}
+                      <button type="button" className="edit-profile-tag-remove" onClick={() => handleRemoveTag(tag)}>
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
-
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>Starting price</label>
-                <input type="number" min="0" value={startingPrice} onChange={(event) => setStartingPrice(event.target.value)} className="config-input" style={{
-                  width: '100%', boxSizing: 'border-box', padding: '10px 14px', height: 44,
-                  borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                  background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none',
-                }} />
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Years of Experience</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={yearsExperience}
+                  onChange={(e) => setYearsExperience(e.target.value)}
+                  className={`edit-profile-input ${errors.yearsExperience ? "edit-profile-input--error" : ""}`}
+                  placeholder="Years of experience"
+                />
+                {errors.yearsExperience && <span className="edit-profile-error">{errors.yearsExperience}</span>}
               </div>
-
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>Studio City / Area</label>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Professional Bio</label>
+                <textarea
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  className={`edit-profile-textarea ${errors.bio ? "edit-profile-textarea--error" : ""}`}
+                  placeholder="Describe your design experience and services"
+                  rows="5"
+                />
+                {errors.bio && <span className="edit-profile-error">{errors.bio}</span>}
+              </div>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Starting Price (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={startingPrice}
+                  onChange={(e) => setStartingPrice(e.target.value)}
+                  className={`edit-profile-input ${errors.startingPrice ? "edit-profile-input--error" : ""}`}
+                  placeholder="Starting price"
+                />
+                {errors.startingPrice && <span className="edit-profile-error">{errors.startingPrice}</span>}
+              </div>
+              <div className="edit-profile-field">
+                <label className="edit-profile-label">Studio City / Area</label>
                 <input
                   type="text"
                   value={studioCity}
                   onChange={(e) => setStudioCity(e.target.value)}
-                  className="config-input"
+                  className="edit-profile-input"
                   placeholder="e.g., Banjara Hills, Hyderabad"
-                  style={{
-                    width: '100%', boxSizing: 'border-box', padding: '10px 14px', height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none',
-                  }}
                 />
                 {locationCaptured && (
-                  <div style={{
-                    display: 'flex', alignItems: 'center', gap: 6, marginTop: 8,
-                  }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 4,
-                      background: '#e8f5e9', color: '#2e7d32', fontSize: '12px', fontWeight: '600',
-                      padding: '4px 8px', borderRadius: 8,
-                    }}>
-                      ✓ Studio location captured
-                    </span>
-                  </div>
+                  <span className="edit-profile-location-captured">
+                    ✓ Studio location captured
+                  </span>
                 )}
-                <button
-                  type="button"
-                  onClick={useCurrentStudioLocation}
-                  style={{
-                    width: '100%', padding: '10px 16px', height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: '#fff', fontSize: '13px', fontWeight: '700',
-                    color: AURA_PRIMARY, cursor: 'pointer', boxSizing: 'border-box',
-                    marginTop: 8,
-                  }}
-                >
+                <button type="button" className="edit-profile-location-btn" onClick={useCurrentStudioLocation}>
                   Use Current Studio Location
                 </button>
               </div>
-
-              <div className="config-item">
-                <label style={{ fontWeight: '700', color: '#5d2e87', fontSize: '13px', marginBottom: 6, display: 'block' }}>Design Capabilities</label>
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={handleAddTag}
-                  className="config-input"
-                  placeholder="Type a capability and press Enter to add"
-                  style={{
-                    width: '100%', maxWidth: '100%', boxSizing: 'border-box',
-                    padding: '10px 14px', height: 44,
-                    borderRadius: 12, border: `1px solid ${AURA_BORDER}`,
-                    background: '#fff', fontSize: '14px', color: AURA_TEXT_DARK, outline: 'none',
-                  }}
-                />
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
-                  {tags.map((tag) => (
-                    <div key={tag} className="specialty-tag" style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '6px',
-                      background: '#f9f0ff', color: '#6c3aaf',
-                      padding: '6px 12px', borderRadius: '999px',
-                      fontSize: '0.9rem', fontWeight: '600'
-                    }}>
-                      {tag}
-                      <span
-                        onClick={() => handleRemoveTag(tag)}
-                        style={{
-                          cursor: 'pointer', fontSize: '14px', fontWeight: 'bold',
-                          color: '#6c3aaf', marginLeft: '4px'
-                        }}
-                      >
-                        ×
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                <button className="edit-profile-btn" onClick={handleSave} disabled={saving} style={{
-                  flex: 1, padding: '12px', borderRadius: 14, border: 'none',
-                  background: AURA_PRIMARY, color: '#fff', fontWeight: '700',
-                  cursor: saving ? 'not-allowed' : 'pointer', fontSize: '15px',
-                  boxSizing: 'border-box',
-                }}>
-                  {saving ? "Saving…" : "Save"}
-                </button>
-                <button
-                  onClick={handleCancel}
-                  style={{
-                    flex: 1, padding: '12px', borderRadius: 14, border: `1px solid rgba(93, 46, 135, 0.2)`,
-                    background: '#f9f0ff', color: '#5d2e87', fontWeight: '700',
-                    cursor: 'pointer', fontSize: '15px', boxSizing: 'border-box',
-                  }}
-                >
-                  Cancel
-                </button>
-              </div>
             </div>
+          </div>
+
+          <div className="edit-profile-actions">
+            <button type="button" className="edit-profile-btn edit-profile-btn--cancel" onClick={handleCancel}>
+              Cancel
+            </button>
+            <button type="button" className="edit-profile-btn edit-profile-btn--save" onClick={handleSave} disabled={saving}>
+              {saving ? "Saving…" : "Save Changes"}
+            </button>
           </div>
         </div>
       </div>
